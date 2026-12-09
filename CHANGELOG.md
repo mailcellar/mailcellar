@@ -6,6 +6,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
+## Unreleased
+
+### Fixed
+- A backup that can't reach Google to refresh an account's token reports
+  a one-line error for that account and goes on to the others, rather
+  than stopping the whole run with a traceback.
+
 ## 0.27.2 (2026-11-21)
 
 **Upgrading from 0.27.1:** no database's schema changes.

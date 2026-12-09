@@ -481,7 +481,7 @@ def load_credentials(
     token is held in memory for the run, never stored, unless
     keep_modify_token is set (see forget_modify_token for older ones).
     """
-    from google.auth.exceptions import RefreshError
+    from google.auth.exceptions import RefreshError, TransportError
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
@@ -507,6 +507,8 @@ def load_credentials(
     if creds is not None and creds.expired and creds.refresh_token:
         try:
             creds.refresh(Request())
+        except TransportError as exc:  # not a refusal: signing in again wouldn't help
+            raise GmailError(f"{account}: couldn't reach Google for a token ({exc})") from None
         except RefreshError as exc:
             why = f"was rejected ({exc})"
             if interactive:
