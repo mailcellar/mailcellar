@@ -463,6 +463,35 @@ def test_unattended_with_a_rejected_token_raises_without_printing(
     assert capsys.readouterr().out == ""
 
 
+class Unreachable:
+    """A stored token whose refresh can't reach Google (no network yet, after waking)."""
+
+    expired, valid, refresh_token = True, False, "r"
+
+    def refresh(self, request):
+        from google.auth.exceptions import TransportError
+
+        raise TransportError("Max retries exceeded with url: /token")
+
+
+@pytest.mark.parametrize("interactive", [False, True])
+def test_a_refresh_that_cannot_reach_google_is_an_error_not_a_sign_in(
+    tmp_path, no_browser, monkeypatch, capsys, interactive
+):
+    from google.oauth2 import credentials as gcreds
+
+    gmailapi.token_file(tmp_path, "readonly").write_text("{}")
+    monkeypatch.setattr(
+        gcreds.Credentials,
+        "from_authorized_user_file",
+        classmethod(lambda cls, p, s: Unreachable()),
+    )
+    with pytest.raises(gmailapi.GmailError, match="couldn't reach Google for a token") as raised:
+        gmailapi.load_credentials(tmp_path, A, "readonly", interactive=interactive)
+    assert not isinstance(raised.value, gmailapi.NeedsConsent)  # the token may well be fine
+    assert capsys.readouterr().out == ""
+
+
 def test_unattended_with_a_working_token_just_runs(tmp_path, no_browser, monkeypatch):
     from google.oauth2 import credentials as gcreds
 
@@ -536,6 +565,35 @@ def test_one_account_failing_does_not_stop_the_others(home, monkeypatch, capsys)
     assert f"error: {A}: {A}: needs signing in" in captured.err  # the account, then the message
     assert f"── {B} ──" in captured.out
     assert runs_of(A)[-1] == ("backup", "error", "needs-consent")
+
+
+def test_google_out_of_reach_for_one_account_does_not_stop_the_others(
+    home, no_browser, monkeypatch, capsys
+):
+    from google.oauth2 import credentials as gcreds
+
+    class Fine:
+        expired, valid = False, True
+
+        def has_scopes(self, scopes):
+            return True
+
+        def to_json(self):
+            return "{}"
+
+    def stored(cls, path, scopes):
+        return Unreachable() if Path(path).parent.name == "aa" else Fine()
+
+    monkeypatch.setattr(gcreds.Credentials, "from_authorized_user_file", classmethod(stored))
+    monkeypatch.setattr(gmailapi, "GmailAccount", lambda account, creds: FakeMailbox({}))
+    before = runs_of(B)
+    assert backup_main("--unattended") == 1
+    captured = capsys.readouterr()
+    assert f"error: {A}: {A}: couldn't reach Google for a token" in captured.err
+    assert "Traceback" not in captured.err
+    assert f"── {B} ──" in captured.out
+    assert runs_of(A)[-1] == ("backup", "error", "no-access")
+    assert ("backup", "ok") in [r[:2] for r in runs_of(B)[len(before) :]]
 
 
 def test_report_health_shows_the_run_that_could_not_sign_in(needs_consent, capsys):
