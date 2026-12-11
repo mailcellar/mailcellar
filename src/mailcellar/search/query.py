@@ -165,20 +165,22 @@ def render_tsv(hit: Hit, folder: Path | None, offload: Offload | None) -> str:
     return "\t".join(fields)
 
 
+def hit_fields(hit: Hit, folder: Path | None, offload: Offload | None) -> dict:
+    """A result's fields for JSON: those of render_tsv()."""
+    return {
+        "date": _date(hit),
+        "sender": hit.sender,
+        "subject": hit.subject,
+        "account": hit.account,
+        "id": hit.gmail_id,  # the backup's ID: Gmail's, or an IMAP account's
+        "path": str(_path(hit, folder)),
+        "offloaded": {"rule": offload.rule, "batch": offload.batch} if offload else None,
+    }
+
+
 def render_json(hit: Hit, folder: Path | None, offload: Offload | None) -> str:
-    """A result as one JSON object on one line, the same fields as render_tsv()."""
-    return json.dumps(
-        {
-            "date": _date(hit),
-            "sender": hit.sender,
-            "subject": hit.subject,
-            "account": hit.account,
-            "id": hit.gmail_id,  # the backup's ID: Gmail's, or an IMAP account's
-            "path": str(_path(hit, folder)),
-            "offloaded": {"rule": offload.rule, "batch": offload.batch} if offload else None,
-        },
-        ensure_ascii=False,
-    )
+    """A result as one JSON object on one line (hit_fields)."""
+    return json.dumps(hit_fields(hit, folder, offload), ensure_ascii=False)
 
 
 # ── reading ──────────────────────────────────────────────────────────────────

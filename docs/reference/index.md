@@ -1,5 +1,5 @@
 ---
-description: "Every mailcellar command and option, by page: backups, configuration, deduplication, offloading, forgetting, restore, export, search, legal holds and reports."
+description: "Every mailcellar command and option, by page: backups, configuration, deduplication, offloading, forgetting, restore, export, search, the MCP server, legal holds and reports."
 ---
 
 # Command reference
@@ -18,6 +18,7 @@ Every command and option. For a task from start to finish, see the
 | [Restoring mail](restore.md) | `restore` |
 | [Exporting mail](export.md) | `export` |
 | [Searching mail](search.md) | `search`, `show` |
+| [Serving the backups to an AI client](mcp.md) | `mcp` |
 | [Legal holds](hold.md) | `hold` |
 | [Reports](report.md) | `report` |
 | [What stays stable](stability.md) | what 1.0 promises not to break, and how old names are retired |

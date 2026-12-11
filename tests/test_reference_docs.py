@@ -31,6 +31,7 @@ COMMANDS = {
     ("export",): "export",
     ("search",): "search",
     ("show",): "search",
+    ("mcp",): "mcp",
     ("hold", "add"): "hold",
     ("hold", "list"): "hold",
     ("report", "storage"): "report",

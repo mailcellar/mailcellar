@@ -62,18 +62,26 @@ def close_test_connections(monkeypatch):
         con.close()
 
 
+OPT_IN = {
+    "imap_server": "opt-in: uv run pytest -m imap_server (podman or docker)",
+    "mcp_client": "opt-in: uv run pytest -m mcp_client (downloads the MCP SDK)",
+}
+
+
 def pytest_collection_modifyitems(config, items):
     """
-    The imap_server tests (Dovecot in a container) run only when -m names
-    them; otherwise they show as skipped, saying how to run them, also when
-    their file is named on the command line.
+    The opt-in tests (Dovecot in a container, the MCP SDK's client) run only
+    when -m names them; otherwise they show as skipped, saying how to run
+    them, also when their file is named on the command line.
     """
-    if "imap_server" in (config.option.markexpr or ""):
-        return
-    skip = pytest.mark.skip(reason="opt-in: uv run pytest -m imap_server (podman or docker)")
-    for item in items:
-        if "imap_server" in item.keywords:
-            item.add_marker(skip)
+    asked = config.option.markexpr or ""
+    for marker, reason in OPT_IN.items():
+        if marker in asked:
+            continue
+        skip = pytest.mark.skip(reason=reason)
+        for item in items:
+            if marker in item.keywords:
+                item.add_marker(skip)
 
 
 @pytest.fixture

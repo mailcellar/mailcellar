@@ -15,6 +15,7 @@ uv run pytest                             # all tests; no network
 uv run pytest --cov                       # with a branch-coverage report
 HYPOTHESIS_PROFILE=ci uv run pytest       # property tests with CI's 2,000 examples each
 uv run pytest -m imap_server              # against Dovecot in a container (podman or docker)
+uv run pytest -m mcp_client               # mcp against the MCP SDK's client (uv downloads it)
 uv run ruff format && uv run ruff check   # format, then lint; both must pass
 ```
 
