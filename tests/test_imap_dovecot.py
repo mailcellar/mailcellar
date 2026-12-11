@@ -243,7 +243,7 @@ def test_setup_then_backups_follow_the_mailbox(dovecot, monkeypatch, capsys):
         assert cli.main(["backup", "home"]) == 0
         out = capsys.readouterr().out
         assert "Downloaded 1 messages" in out
-        assert "1 backed-up messages were permanently deleted from the server" in out
+        assert "1 backed-up message was permanently deleted from the server" in out
         got = labels(user)
         assert got["<a@x>"] == {"Projects"} and got["<d@x>"] == {"INBOX"}
         assert "TRASH" in got["<b@x>"] and "<c@x>" in got  # both still in the backup
