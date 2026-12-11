@@ -23,7 +23,7 @@ from mailcellar.message import (
     decode_header_value,
     html_lines,
     parse_bytes,
-    text_parts,
+    readable_parts,
     tidy_lines,
     unfold,
 )
@@ -191,13 +191,12 @@ class MessageView:
 
 def body_of(msg) -> str:
     """
-    The body as a reader sees it, line breaks kept: the text/plain parts, or,
-    when they hold no text (no plain part, or an empty one beside the HTML),
-    the HTML as text. "" for a message with neither.
+    The body as a reader sees it (message.readable_parts), line breaks kept,
+    HTML as text. "" for a message with no text.
     """
-    plain, markup = text_parts(msg)
-    text = "\n\n".join(t for t in (tidy_lines(p) for p in plain) if t)
-    return text or "\n\n".join(t for t in (html_lines(m) for m in markup) if t)
+    is_html, parts = readable_parts(msg)
+    lines = html_lines if is_html else tidy_lines
+    return "\n\n".join(t for t in (lines(p) for p in parts) if t)
 
 
 def view(stored: Stored, max_chars: int = 0) -> MessageView:

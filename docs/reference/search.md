@@ -84,8 +84,9 @@ It prints the message's From, To, Cc, Date, Subject, Message-ID and
 List-Id, decoded; the backup's date for it and its labels; for offloaded
 mail its rule, batch and the `restore` command; any hold on it; then the
 body, and the attachments listed with a number each. The body is the
-message's plain text, or for a message with only HTML, the HTML as text
-with its paragraphs and lines. Nothing remote is fetched: links stay text
+message's plain text, or, when it has none (only HTML, or an empty plain
+part beside it), the HTML as text with its paragraphs and lines. `search`
+looks in the same text. Nothing remote is fetched: links stay text
 and images aren't loaded.
 
 `--max-chars N` cuts the body at N characters and says so; `0` shows it

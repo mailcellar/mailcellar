@@ -21,16 +21,16 @@ from mailcellar.backup.gyb import backup_account, iter_backup
 from mailcellar.message import (
     decode_header_value,
     html_text,
+    readable_parts,
     recipients,
     strip_mbox_from_lines,
-    text_parts,
 )
 from mailcellar.progress import Progress
 
 logger = logging.getLogger(__name__)
 
 # Bump when document() output changes; the next search re-reads every message.
-TEXT_VERSION = "1"
+TEXT_VERSION = "2"  # 2: the HTML beside an empty plain part
 MAX_BODY = 200_000  # characters of body text indexed per message
 COMMIT_EVERY = 1000
 
@@ -50,12 +50,12 @@ class Document:
 
 def readable_body(msg) -> str:
     """
-    The body as a reader sees it: the text/plain parts, or, for a message
-    with only HTML, its HTML parts as text. Attachments are left out.
-    Whitespace collapsed, at most MAX_BODY characters.
+    The body as a reader sees it (message.readable_parts), HTML as text.
+    Attachments are left out. Whitespace collapsed, at most MAX_BODY
+    characters.
     """
-    plain, markup = text_parts(msg)
-    text = " ".join(plain) if plain else " ".join(html_text(m) for m in markup)
+    is_html, parts = readable_parts(msg)
+    text = " ".join(html_text(p) for p in parts) if is_html else " ".join(parts)
     return " ".join(text.split())[:MAX_BODY]
 
 

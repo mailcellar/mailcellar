@@ -127,6 +127,11 @@ def test_html_only_mail_is_indexed_as_text():
     assert doc.body == "Only html"
 
 
+def test_the_html_is_indexed_beside_an_empty_plain_part():
+    doc = index.document(eml(body="\n \n", html="<p>Only <b>html</b></p>"))
+    assert doc.body == "Only html"
+
+
 def test_attachments_are_not_indexed():
     m = EmailMessage()
     m["From"] = "a@example.com"
