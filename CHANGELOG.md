@@ -6,7 +6,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
-## Unreleased
+## 0.28.0 (2026-12-11)
+
+**Upgrading from 0.27.4:** no database's schema changes. The first
+`search` after upgrading reads every message again, to index the HTML of
+mail whose plain-text part is empty (see Fixed); expect it to take a few
+minutes on a large backup.
 
 ### Added
 - `mailcellar show ACCOUNT ID` prints one backed-up message to read,
@@ -18,8 +23,7 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 
 ### Fixed
 - `search` finds a message by the words in its HTML when its plain-text
-  part is empty. The first search after upgrading reads every message
-  again.
+  part is empty.
 
 ## 0.27.4 (2026-12-11)
 
