@@ -18,6 +18,7 @@ uv run pytest                          # all tests; no network
 uv run pytest --cov                    # with branch coverage; a guide, no minimum
 HYPOTHESIS_PROFILE=ci uv run pytest    # property tests at CI's 2,000 examples each
 uv run pytest -m imap_server           # IMAP against Dovecot in a container; opt-in
+uv run pytest -m mcp_client            # mcp driven by the MCP SDK's client (uv downloads it); opt-in
 uv run ruff format && uv run ruff check   # format, then lint; both must pass
 uvx --exclude-newer 2026-10-11 --from zensical==0.0.69 zensical build --strict   # docs; writes site/ and .cache/
 uv run mailcellar config               # where the config and data are; each account's state
@@ -32,6 +33,7 @@ uv run mailcellar restore ACCOUNT <--batch|--rule|--id|--offloaded|--all> [--to 
 uv run mailcellar restore ACCOUNT <--from-mbox FILE|--from-folder DIR> [--yes]
 uv run mailcellar search QUERY [ACCOUNT ...] [--offloaded] [--rule R] [--before DATE]
 uv run mailcellar show ACCOUNT ID [--format json] [--max-chars N] [--part N --to FILE]
+uv run mailcellar mcp [--data DIR] [--account ACCOUNT ...] [--max-chars N]   # MCP server, stdio
 uv run mailcellar export ACCOUNT <--batch|--rule|--id|--offloaded|--all|--hold H> --to FILE.mbox|FILE.zip
 uv run mailcellar hold <add|list|show|release> [NAME] [ACCOUNT ...]   # legal holds
 uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|health|senders>
@@ -60,6 +62,8 @@ uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|heal
   - dry runs, `config`, `count`, `verify`, `schedule status`, the reports;
   - `export`, read-only, with `--to` in the scratchpad (it copies mail);
   - `show`, read-only; `--part` only with `--to` in the scratchpad;
+  - `mcp`, read-only (it never updates the search index); registering
+    it with a client changes the client's setup, so ask first;
   - `dedup index/match/plan`, `offload plan` and `search`, which write
     only their own files in the data root;
   - plain `backup` and `meta`, which add to and refresh the backup but

@@ -12,6 +12,7 @@ import email.parser
 import email.policy
 import logging
 import sqlite3
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -187,6 +188,10 @@ def update(con: sqlite3.Connection, folder: Path) -> Stats:
                 con.commit()
     for gid in todo.remove:
         _remove(con, account, gid)
+    con.execute(  # when this account was last brought up to date, for mailcellar mcp
+        "INSERT OR REPLACE INTO meta VALUES (?, ?)",
+        (f"updated_ms:{account}", str(int(time.time() * 1000))),
+    )
     con.commit()
     return Stats(account, len(current), indexed, len(todo.remove), errors)
 

@@ -72,6 +72,7 @@ nav:
       - Restoring mail: reference/restore.md
       - Exporting mail: reference/export.md
       - Searching mail: reference/search.md
+      - Serving the backups to an AI client: reference/mcp.md
       - Legal holds: reference/hold.md
       - Reports: reference/report.md
       - What stays stable: reference/stability.md
