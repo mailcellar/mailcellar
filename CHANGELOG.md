@@ -16,6 +16,11 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 ### Changed
 - `search`'s text output gives each result's `mailcellar show` command.
 
+### Fixed
+- `search` finds a message by the words in its HTML when its plain-text
+  part is empty. The first search after upgrading reads every message
+  again.
+
 ## 0.27.4 (2026-12-11)
 
 **Upgrading from 0.27.3:** no database's schema changes.

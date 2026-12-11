@@ -166,6 +166,18 @@ def text_parts(msg) -> tuple[tuple[str, ...], tuple[str, ...]]:
     return tuple(plain), tuple(markup)
 
 
+def readable_parts(msg) -> tuple[bool, tuple[str, ...]]:
+    """
+    The parts a reader sees as the body, and whether they are HTML: the
+    text/plain parts, or, when they hold no text (none, or only empty ones
+    beside the HTML), the text/html parts.
+    """
+    plain, markup = text_parts(msg)
+    if any(p.strip() for p in plain) or not markup:
+        return False, plain
+    return True, markup
+
+
 _HIDDEN_RE = re.compile(r"<(style|script|head|title)\b.*?</\1\s*>|<!--.*?-->", re.I | re.S)
 _MARKUP_RE = re.compile(r"<[^>]*>")
 # A line break at <br>, <hr>, a paragraph's start and any block's end: a blank
