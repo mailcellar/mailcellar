@@ -94,7 +94,7 @@ Who touches what:
 | `setup` | the client JSON or key you name; `accounts.toml` | the account's `client_secrets.json`, `accounts.toml`, a readonly token; or `imap.toml` and the password; or the domain's service-account key | read-only sign-in; over IMAP a sign-in that changes nothing |
 | `auth` | the config folder | the account's token (a Gmail API account; nothing for IMAP) | sign-in |
 | `config` | the config folder, the backups | nothing | none |
-| `backup` | the mailbox | the backup | read-only |
+| `backup` | the mailbox | the backup; `search.sqlite`, where it exists | read-only |
 | `schedule install`, `remove` | the config folder | the launchd agent (macOS) or nothing (a cron line is printed); `logs/backup.log` when it runs | none |
 | `schedule status` | the backups' `runs`, the token files | nothing | none |
 | `count` | the mailbox, the backup | nothing (a line in `runs`) | read-only |

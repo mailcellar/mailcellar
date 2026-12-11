@@ -63,7 +63,8 @@ account it is that account's ID, not Gmail's.
 The index is `<data root>/search/search.sqlite`. Each search first adds new
 and changed mail to it for the backups searched, so the first search reads
 every message once and takes a while; later ones read only what changed
-(`--no-update` skips that). It holds what is needed to find a message, not
+(`--no-update` skips that). Each [`backup`](backup.md) also adds its new
+mail to an index that exists. It holds what is needed to find a message, not
 the text itself, so the results show where to look and the `.eml` file
 holds the message. Deleting the file is safe: the next search builds it
 again.

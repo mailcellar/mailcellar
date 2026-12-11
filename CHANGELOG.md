@@ -9,6 +9,9 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 ## Unreleased
 
 ### Changed
+- `backup` adds the new mail to the search index, where one exists, so a
+  scheduled backup keeps `search` and `mcp` current
+  ([reference](docs/reference/backup.md)).
 - `search` takes less time to check an index that is already up to date.
 
 ## 0.29.0 (2026-12-11)
