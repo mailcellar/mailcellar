@@ -85,8 +85,12 @@ def test_config_and_schedule_status_show_the_imap_server(imap_account, capsys):
     (folder / gmailapi.IMAP_SETTINGS).write_text("port = 1\n")
     assert cli.main(["config"]) == 0
     assert "imap (can't be used:" in capsys.readouterr().out
+    (folder / gmailapi.IMAP_SETTINGS).write_text('host = "imap.example.org"\n')
     note, attention = schedule.token_note(root, ADDRESS, datetime.now(UTC))
-    assert "IMAP password" in note and not attention
+    assert "no IMAP password" in note and "--imap imap.example.org" in note and attention
+    (folder / gmailapi.IMAP_PASSWORD).write_text("app password\n")
+    note, attention = schedule.token_note(root, ADDRESS, datetime.now(UTC))
+    assert "signs in with its IMAP password" in note and not attention
 
 
 def test_auth_has_nothing_to_do_for_an_imap_account(imap_account, capsys, monkeypatch):
