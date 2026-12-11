@@ -81,8 +81,8 @@ Log:   <data root>/logs/backup.log
   `ok`;
 - damaged files that the checks after the last eight backups found (a
   damaged file is found again each pass until it is repaired);
-- an account with no token, or a token more than `token_warn_days` past
-  consent;
+- an account with no token or no IMAP password, or a token more than
+  `token_warn_days` past consent;
 - an agent that is installed but not loaded.
 
 ## Removing it
