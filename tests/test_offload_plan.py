@@ -165,6 +165,23 @@ def test_kept_counts(data):
     con.close()
 
 
+def test_a_review_mark_is_not_a_label_you_gave(tmp_path, monkeypatch):
+    # Planned again after `apply --label` (or dedup) marked it, mail is still
+    # offloaded; only a label of your own keeps it.
+    labels = LABELS | {"Label_3": "offload-candidate", "Label_4": "dedup-redundant"}
+    monkeypatch.setattr(FakeMailbox, "LABELS", labels)
+    shop = {"sender": "news@shop.com"}
+    msgs = [
+        message("m1", ("CATEGORY_PROMOTIONS", "Label_3"), **shop),
+        message("m2", ("CATEGORY_PROMOTIONS", "Label_4"), **shop),
+        message("m3", ("CATEGORY_PROMOTIONS", "Label_3", "Label_1"), **shop),  # and Work
+    ]
+    commands.backup(FakeMailbox({m["id"]: m for m in msgs}), A, tmp_path / "data" / A)
+    monkeypatch.chdir(tmp_path)
+    rows = run(tmp_path, '[[rule]]\nname = "shop"\nsender = "@shop.com"\nbefore = "2020-01-01"\n')
+    assert {r["id"] for r in rows} == {"m1", "m2"}
+
+
 def test_plan_csv(data):
     rows = run(data)
     assert list(rows[0]) == PLAN_COLUMNS

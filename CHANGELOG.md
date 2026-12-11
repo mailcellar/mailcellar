@@ -12,6 +12,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - `schedule status` flags an IMAP account with no IMAP password, naming
   the `setup` command that sets one, rather than saying it signs in
   with its password.
+- `offload plan` no longer keeps mail as `labelled` for the mark an
+  earlier `offload apply --label` or `dedup apply --label` gave it.
 
 ## 0.27.3 (2026-12-10)
 
