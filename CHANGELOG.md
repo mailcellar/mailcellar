@@ -6,7 +6,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
-## Unreleased
+## 0.30.0 (2026-12-11)
+
+**Upgrading from 0.29.0:** no database's schema changes.
 
 ### Changed
 - `backup` adds the new mail to the search index, where one exists, so a
@@ -15,6 +17,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - `search` takes less time to check an index that is already up to date.
 
 ### Fixed
+- `backup` reports one message deleted from the mailbox as "1 backed-up
+  message was", not "1 backed-up messages were".
 - The README and the docs' home page no longer say mailcellar has no mail
   reader, and the README lists `show` and `mcp`.
 
