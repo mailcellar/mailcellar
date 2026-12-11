@@ -24,8 +24,9 @@ starts with one); and `word*` matches words starting with it. Narrow with
 `--offloaded`, `--rule`, `--batch`, `--after` and `--before`.
 
 Results are newest first, at most 50 (`--limit`): the date, sender, subject
-and `.eml` file, and for offloaded mail the `mailcellar restore … --id`
-command that puts it back. The exit status is 1 when nothing matches.
+and `.eml` file, the `mailcellar show` command that prints the message, and
+for offloaded mail the `mailcellar restore … --id` command that puts it
+back. The exit status is 1 when nothing matches.
 
 ## Output for scripts and pickers
 
@@ -66,3 +67,41 @@ every message once and takes a while; later ones read only what changed
 the text itself, so the results show where to look and the `.eml` file
 holds the message. Deleting the file is safe: the next search builds it
 again.
+
+## Reading one message: show
+
+`show` prints one message from a backup, offloaded or not, given the
+account and ID a search printed. Like `search`, it is read-only towards
+the mailboxes and the backups.
+
+```bash
+mailcellar show alex@example.com 18c2f0a1b2c3d4e5            # to read
+mailcellar show alex@example.com 18c2f0a1b2c3d4e5 --format json
+mailcellar show alex@example.com 18c2f0a1b2c3d4e5 --part 0 --to ~/invoice.pdf
+```
+
+It prints the message's From, To, Cc, Date, Subject, Message-ID and
+List-Id, decoded; the backup's date for it and its labels; for offloaded
+mail its rule, batch and the `restore` command; any hold on it; then the
+body, and the attachments listed with a number each. The body is the
+message's plain text, or for a message with only HTML, the HTML as text
+with its paragraphs and lines. Nothing remote is fetched: links stay text
+and images aren't loaded.
+
+`--max-chars N` cuts the body at N characters and says so; `0` shows it
+all. Text isn't cut unless you ask; `--format json` is cut at 20,000
+characters unless you pass `--max-chars`, so one long newsletter can't
+fill a script's or an agent's input.
+
+`--format json` prints one JSON object: `search --format json`'s
+`account`, `id`, `date`, `path` and `offloaded`, then `hold` (the hold's
+name or `null`), `labels`, `headers` (an object of the headers present),
+`body`, `truncated`, and `attachments`, each with `index`, `filename`,
+`type`, `size` in bytes and `inline`.
+
+`--part N --to FILE` writes attachment N, decoded, to a new file only you
+can read. It refuses a file that exists and a path inside the backup.
+
+`show` exits with an error for an ID the backup has no file for, and says
+why: the message was forgotten from the backup (and when), its file is
+missing (run `mailcellar verify`), or the backup has no such ID.

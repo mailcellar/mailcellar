@@ -199,14 +199,15 @@ def test_offload_filters_keep_only_offloaded_mail_of_the_rules_and_batches():
     assert ids(keep(hits, offloads, rules={"news"}, batches={BATCH})) == []
 
 
-def test_a_result_shows_date_sender_subject_file_and_how_to_restore(tmp_path):
+def test_a_result_shows_date_sender_subject_file_and_how_to_read_and_restore(tmp_path):
     lines = render(hit("m2"), tmp_path, Offload(BATCH, "old work"))
     assert lines[0] == "2023-11-15  Alice"
     assert lines[1].strip() == "Hi"
     assert lines[2].strip() == str(tmp_path / "2023/11/15/m2.eml")
-    assert "old work" in lines[3] and BATCH in lines[3]
-    assert lines[3].endswith(f"mailcellar restore {ACCOUNT} --id m2")
-    assert len(render(hit("m1", sender="", subject=""), tmp_path, None)) == 3
+    assert lines[3].endswith(f"mailcellar show {ACCOUNT} m2")
+    assert "old work" in lines[4] and BATCH in lines[4]
+    assert lines[4].endswith(f"mailcellar restore {ACCOUNT} --id m2")
+    assert len(render(hit("m1", sender="", subject=""), tmp_path, None)) == 4
     assert "(no sender)" in render(hit("m1", sender=""), tmp_path, None)[0]
 
 

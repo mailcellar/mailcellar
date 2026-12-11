@@ -17,7 +17,7 @@ Every command and option. For a task from start to finish, see the
 | [Forgetting mail](forget.md) | `forget`, and retention |
 | [Restoring mail](restore.md) | `restore` |
 | [Exporting mail](export.md) | `export` |
-| [Searching mail](search.md) | `search` |
+| [Searching mail](search.md) | `search`, `show` |
 | [Legal holds](hold.md) | `hold` |
 | [Reports](report.md) | `report` |
 | [What stays stable](stability.md) | what 1.0 promises not to break, and how old names are retired |

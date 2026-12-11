@@ -6,6 +6,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
+## Unreleased
+
+### Added
+- `mailcellar show ACCOUNT ID` prints one backed-up message to read,
+  offloaded mail included, or as JSON (`--format json`); `--part N --to
+  FILE` copies out one attachment.
+
+### Changed
+- `search`'s text output gives each result's `mailcellar show` command.
+
 ## 0.27.4 (2026-12-11)
 
 **Upgrading from 0.27.3:** no database's schema changes.
