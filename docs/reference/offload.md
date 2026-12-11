@@ -65,7 +65,7 @@ nothing the rule selects.
 | `mine` | your mail: sent, drafts, from one of your addresses |
 | `starred` | starred |
 | `conversations` | in a thread you wrote in, or a message you replied to |
-| `labelled` | a user label the rule doesn't name |
+| `labelled` | a user label the rule doesn't name; the marks for review (`offload-candidate`, `dedup-redundant`) don't count |
 | `correspondents` | from someone you have written to (not in the default) |
 
 `keep_if` keeps what matches a table of scope keys, or any one of a list of

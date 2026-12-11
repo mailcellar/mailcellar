@@ -267,6 +267,7 @@ def in_scope(con, rule: Rule, accounts: list[str], folders: dict[str, str]) -> l
     where, params = scope_sql(rule, accounts)
     excepted, except_params = except_sql(rule)
     labels = _labels(con, where, params)
+    review = bulk.review_labels()  # marks for review, not labels the user gave
     # Columns of pm; "labels" depends on the rule and "earlier" on the rules before it.
     flags = [p for p in PROTECTIONS if p != "labels"] + [e for e in EXCLUSIONS if e != "earlier"]
     out = []
@@ -278,7 +279,7 @@ def in_scope(con, rule: Rule, accounts: list[str], folders: dict[str, str]) -> l
     ):
         account, gid, ms, size, sender, subject, filename, thread_id = row[:8]
         names = labels.get((account, gid), [])
-        user = {n.lower() for n, kind in names if kind == "user"}
+        user = {n.lower() for n, kind in names if kind == "user"} - review
         values = dict(zip(flags, (bool(v) for v in row[9:]), strict=True))
         values["except"] = bool(row[8])
         values["labels"] = bool(user - rule.labels)
