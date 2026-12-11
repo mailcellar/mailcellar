@@ -6,7 +6,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
-## Unreleased
+## 0.27.4 (2026-12-11)
+
+**Upgrading from 0.27.3:** no database's schema changes.
 
 ### Fixed
 - `schedule status` flags an IMAP account with no IMAP password, naming
