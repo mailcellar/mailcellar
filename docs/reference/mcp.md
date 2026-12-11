@@ -42,17 +42,19 @@ error saying what to change.
 ## Keeping the index up to date
 
 The server searches the index as it is: indexing reads every new message
-and writes `search.sqlite`, which a server that only reads doesn't do. Each
-`search` result says how many backed-up messages each account's index
-lacks, and adds a `note` when some are missing. Run a search in a terminal
-to bring the index up to date:
+and writes `search.sqlite`, which a server that only reads doesn't do.
+Each [`backup`](backup.md) adds its new mail to the index, so the
+scheduled backup keeps it current. Each `search` result says how many
+backed-up messages each account's index lacks, and adds a `note` when
+some are missing. Run a search in a terminal to build the index the first
+time, or to bring it up to date between backups:
 
 ```bash
 mailcellar search anything
 ```
 
-`index_updated` stays `null` for an index no search has updated since
-`mcp` arrived. Without an index, `search` asks for one, and the other tools
+`index_updated` stays `null` for an index no search or backup has updated
+since `mcp` arrived. Without an index, `search` asks for one, and the other tools
 still work.
 
 ## Registering it with a client

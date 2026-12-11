@@ -42,6 +42,13 @@ checks N instead, and `--verify 0` none. Only the full `verify` also
 checks that the two databases agree, and only `verify --chain` checks
 every file in one run.
 
+**The search index.** Once a search has built its index
+(`<data root>/search/search.sqlite`), each `backup` adds the new mail to
+it, so a scheduled backup keeps [`search`](search.md) and
+[`mcp`](mcp.md) current. Without an index, `backup` makes none, and with
+`--folder` it leaves the index alone. If the index can't be updated,
+`backup` says why and its exit status doesn't change.
+
 ```bash
 mailcellar verify                  # every backup, every message
 mailcellar verify work --offloaded # only offloaded mail: the copies with no other source

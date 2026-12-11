@@ -14,6 +14,7 @@ gyb folder moved there is continued as it is.
           checks the files of the next --verify N messages (default an
           eighth of the backup), from where the last run's check stopped, so
           successive runs check the whole backup (verify.verify_next).
+          Last, it adds the new mail to the search index, where one exists.
   count   Compare the mailbox with the backup: what is missing locally, and
           what the backup holds that the mailbox no longer has, offloaded
           mail apart. Changes nothing.
@@ -561,7 +562,32 @@ def cmd_backup(args) -> int:
             status = 1
     if args.verify != 0:  # after logging out: it reads only local files
         status = max(status, check_next(account, folder, args.verify))
+    if not args.folder:  # the index covers the data root's backups only
+        update_search_index(folder)
     return status
+
+
+def update_search_index(folder: Path) -> None:
+    """
+    Bring an existing search index up to date with the backup just made, so
+    a scheduled backup keeps it current for mcp, which never indexes. With
+    no index there is nothing to do: the first search builds one. A failure
+    is a warning, not a failed backup.
+    """
+    from mailcellar.search import db as search_db
+    from mailcellar.search import index
+
+    path = search_db.default_db()
+    if not path.is_file():
+        return
+    try:
+        with closing(search_db.open_db(path)) as con:
+            stats = index.update(con, folder)
+    except (sqlite3.Error, OSError, SystemExit) as exc:  # open_db exits on a schema it can't use
+        logger.warning(f"The search index wasn't updated: {str(exc).removeprefix('error: ')}")
+        return
+    if stats.errors:
+        logger.warning(f"{stats.account}: {stats.errors:,} messages could not be read for search")
 
 
 def check_next(account: str, folder: Path, sample: int | None) -> int:

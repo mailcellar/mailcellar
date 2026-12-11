@@ -9,7 +9,7 @@ import pytest
 
 from fake_mailbox import ACCOUNT, FakeMailbox, raw_response
 from mailcellar import cli, gmailapi
-from mailcellar.backup import commands, sidecar
+from mailcellar.backup import commands, gyb, sidecar
 from mailcellar.search import db, index
 from mailcellar.search.query import (
     Hit,
@@ -323,6 +323,49 @@ def test_search_finds_by_sender_recipient_phrase_and_prefix(backup, capsys):
     for query, expected in cases.items():
         search(query)
         assert found(capsys) == expected, query
+
+
+@pytest.fixture
+def backup_run(backup, monkeypatch):
+    """mailcellar backup of the fixture's account, against a FakeMailbox with one more message."""
+    mailbox = FakeMailbox({"m5": raw_response("m5", ms=T0 + 40 * DAY, body=eml("Parcel", "Sent."))})
+    monkeypatch.setattr(commands, "connect", lambda args: (ACCOUNT, backup, mailbox))
+
+    def run(*argv):
+        return commands.main(["backup", ACCOUNT, "--verify", "0", *argv])
+
+    return run
+
+
+def test_a_backup_brings_an_existing_index_up_to_date(backup, backup_run, capsys):
+    search("parcel")  # builds the index
+    capsys.readouterr()
+    assert backup_run() == 0
+    assert search("parcel", "--no-update") == 0
+    assert found(capsys) == ["m5"]
+
+
+def test_a_backup_makes_no_index_where_there_is_none(backup, backup_run):
+    assert backup_run() == 0
+    assert not db.default_db().exists()
+
+
+def test_a_backup_to_another_folder_leaves_the_index_alone(backup, backup_run, capsys):
+    search("parcel")
+    before = db.default_db().stat().st_mtime_ns
+    assert backup_run("--folder", str(backup)) == 0
+    assert db.default_db().stat().st_mtime_ns == before
+
+
+def test_an_index_a_backup_cannot_use_is_a_warning_not_a_failure(backup, backup_run, capsys):
+    search("parcel")
+    con = sqlite3.connect(db.default_db())
+    con.execute("UPDATE meta SET value = '99' WHERE name = 'schema_version'")
+    con.commit()
+    con.close()
+    assert backup_run() == 0
+    assert "The search index wasn't updated: " in capsys.readouterr().err
+    assert "m5" in {bm.gmail_id for bm in gyb.iter_backup(backup)}
 
 
 def test_offloaded_mail_says_how_to_bring_it_back(backup, capsys):

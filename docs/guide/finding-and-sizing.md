@@ -73,8 +73,9 @@ gum, peco and fzy read the same lines. `--format json` prints one JSON object pe
 
 `search` keeps an index in `<data root>/search/search.sqlite`. Each search
 first adds new and changed mail to it, so the first one reads every message
-once and takes a while. Later ones read only what changed. `--no-update`
-searches the index as it is, which is quicker if you know nothing is new.
+once and takes a while. Later ones read only what changed, and each
+backup adds its new mail too. `--no-update` searches the index as it is,
+which is quicker if you know nothing is new.
 The index holds what is needed to find a message, not the text, and
 deleting it is safe: the next search builds it again.
 
