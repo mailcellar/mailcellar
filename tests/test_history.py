@@ -114,8 +114,19 @@ def test_permanent_deletions_are_reported_not_pruned(tmp_path, capsys, monkeypat
     del gmail.messages["g1"]
     monkeypatch.setattr(commands, "connect", lambda args: (ACCOUNT, folder, gmail))
     assert commands.main(["backup", "a"]) == 0
-    assert "1 backed-up messages were permanently deleted" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "1 backed-up message was permanently deleted" in out
+    assert "'mailcellar forget --deleted' would take it," in out
     assert "g1" in rows(folder)["uids"]
+
+
+def test_permanent_deletions_are_counted_in_the_plural(tmp_path, capsys, monkeypatch):
+    gmail, folder = first_run(tmp_path, {g: raw_response(g) for g in ("g1", "g2", "g3")})
+    del gmail.messages["g1"], gmail.messages["g2"]
+    monkeypatch.setattr(commands, "connect", lambda args: (ACCOUNT, folder, gmail))
+    assert commands.main(["backup", "a"]) == 0
+    out = capsys.readouterr().out
+    assert "2 backed-up messages were permanently deleted" in out and "take them," in out
 
 
 def test_missing_local_file_is_refetched(tmp_path):

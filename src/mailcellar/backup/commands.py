@@ -538,11 +538,12 @@ def cmd_backup(args) -> int:
                 else ""  # a full listing reads labels only to refresh them
             )
         )
-        if stats["deleted_backed_up"]:
+        if deleted := stats["deleted_backed_up"]:
+            one = deleted == 1
             print(
-                f"{stats['deleted_backed_up']:,} backed-up messages were permanently deleted "
-                f"from {mailbox_name(gmail.provider)}; 'mailcellar forget --deleted' would "
-                "take them, and any deleted before, out of the backup."
+                f"{deleted:,} backed-up {'message was' if one else 'messages were'} permanently "
+                f"deleted from {mailbox_name(gmail.provider)}; 'mailcellar forget --deleted' "
+                f"would take {'it' if one else 'them'}, and any deleted before, out of the backup."
             )
         status = 0
         if stats["failed"]:
