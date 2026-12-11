@@ -81,9 +81,10 @@ and options may still change before 1.0. It runs on macOS and Linux and
 needs Python 3.14, which uv installs for you.
 
 **Not for everyone.** It's a command-line tool for people who can set up a
-Google Cloud project or an app password. It has no mail reader (export a
-maildir or an mbox for one), doesn't run on Windows, and is one person's
-backup, not an organisation's archive
+Google Cloud project or an app password. It has no mail client of its own
+(`show` prints one message; export a maildir or an mbox to browse in one),
+doesn't run on Windows, and is one person's backup, not an organisation's
+archive
 ([how it compares](https://mailcellar.github.io/mailcellar/guide/troubleshooting/#how-does-it-compare-with-other-tools)).
 
 **Not the Mac app of the same name.** mailcellar is free and open source,
@@ -108,6 +109,8 @@ mailcellar forget  [ACCOUNT ...] … delete mail from the backup on purpose, hel
 mailcellar restore ACCOUNT …       put backed-up mail back, into its account or another
 mailcellar export  ACCOUNT …       copy mail out: an mbox, a zip, a maildir, or the attachments
 mailcellar search  QUERY …         find mail in the backups, offloaded mail included
+mailcellar show    ACCOUNT ID      print one backed-up message, or copy out an attachment
+mailcellar mcp                     let an AI client search and read the backups, read-only
 mailcellar hold    add|list|show|release   keep mail for a dispute or an audit
 mailcellar report  …               storage, bulk mail, volume, threads, labels, correspondents,
                                    protections, backup health, top senders
@@ -241,7 +244,8 @@ The [documentation site](https://mailcellar.github.io/mailcellar/) has the guide
 - [Forgetting mail](https://mailcellar.github.io/mailcellar/reference/forget/): `forget`, and retention
 - [Restoring mail](https://mailcellar.github.io/mailcellar/reference/restore/): `restore`
 - [Exporting mail](https://mailcellar.github.io/mailcellar/reference/export/): `export`
-- [Searching mail](https://mailcellar.github.io/mailcellar/reference/search/): `search`
+- [Searching mail](https://mailcellar.github.io/mailcellar/reference/search/): `search`, `show`
+- [Serving the backups to an AI client](https://mailcellar.github.io/mailcellar/reference/mcp/): `mcp`
 - [Legal holds](https://mailcellar.github.io/mailcellar/reference/hold/): `hold`
 - [Reports](https://mailcellar.github.io/mailcellar/reference/report/): `report`
 - [What stays stable](https://mailcellar.github.io/mailcellar/reference/stability/): what 1.0

@@ -14,6 +14,10 @@ keep stable is in [What stays stable](docs/reference/stability.md).
   ([reference](docs/reference/backup.md)).
 - `search` takes less time to check an index that is already up to date.
 
+### Fixed
+- The README and the docs' home page no longer say mailcellar has no mail
+  reader, and the README lists `show` and `mcp`.
+
 ## 0.29.0 (2026-12-11)
 
 **Upgrading from 0.28.0:** no database's schema changes.
