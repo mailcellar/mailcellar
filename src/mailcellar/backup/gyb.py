@@ -114,7 +114,8 @@ def message_files(folder: Path, gmail_ids) -> dict[str, Path]:
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         rows = con.execute("SELECT uid, message_filename FROM uids NATURAL JOIN messages")
-        found = {uid: inside(folder, name) for uid, name in rows if uid in wanted}
+        check = within(folder)
+        found = {uid: check(name) for uid, name in rows if uid in wanted}
     finally:
         con.close()
     return {uid: p for uid, p in found.items() if p is not None and p.is_file()}
@@ -150,8 +151,24 @@ def inside(folder: Path, rel: str) -> Path | None:
     elsewhere, read by restore --from-folder, could otherwise name any file
     on the machine.
     """
-    path = folder / rel
-    return path if path.resolve().is_relative_to(folder.resolve()) else None
+    return within(folder)(rel)
+
+
+def within(folder: Path):
+    """
+    inside() for many paths in one folder: resolves the folder once, rather
+    than once a path. Each path is still resolved, so a symlink in the
+    folder that leads out of it is refused.
+    """
+    root = os.path.realpath(folder)
+    prefix = root.rstrip(os.sep) + os.sep
+
+    def check(rel: str) -> Path | None:
+        path = folder / rel
+        real = os.path.realpath(path)  # strings: pathlib's is_relative_to is several times slower
+        return path if real == root or real.startswith(prefix) else None
+
+    return check
 
 
 def relative_path(gmail_id: str, internal_date_ms: int) -> str:
@@ -454,8 +471,9 @@ def iter_backup(backup_dir: Path):
     finally:
         con.close()
 
+    check = within(backup_dir)
     for num, uid, fname, internal_date in rows:
-        path = inside(backup_dir, fname)
+        path = check(fname)
         if path is None:
             logger.warning(f"{backup_dir}: {uid}'s file {fname!r} is outside the folder; skipped")
         elif path.exists():

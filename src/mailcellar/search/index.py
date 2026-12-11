@@ -11,6 +11,7 @@ meta.sqlite stays the size it is and PARSER_VERSION is not involved.
 import email.parser
 import email.policy
 import logging
+import os
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -129,14 +130,25 @@ def meta_dates(folder: Path) -> dict[str, int]:
         con.close()
 
 
+def relative(path: Path, folder: Path) -> str:
+    """
+    path's place in folder, as a POSIX path. A string slice where it can be:
+    pathlib's relative_to is slow over a whole backup. Pure.
+    """
+    prefix = str(folder).rstrip(os.sep) + os.sep
+    text = str(path)
+    if os.sep == "/" and text.startswith(prefix):
+        return text[len(prefix) :]
+    return path.relative_to(folder).as_posix()
+
+
 def update(con: sqlite3.Connection, folder: Path) -> Stats:
     """Bring the index in line with one backup folder. Reads the backup, never writes it."""
     account = backup_account(folder)
     superseded = sidecar.superseded_ids(folder)
     backup = {bm.gmail_id: bm for bm in iter_backup(folder) if bm.gmail_id not in superseded}
     current = {
-        gid: (bm.path.relative_to(folder).as_posix(), bm.path.stat().st_size)
-        for gid, bm in backup.items()
+        gid: (relative(bm.path, folder), bm.path.stat().st_size) for gid, bm in backup.items()
     }
     known = {
         gid: (path, size, version)

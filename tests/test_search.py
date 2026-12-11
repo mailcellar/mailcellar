@@ -184,6 +184,19 @@ def test_only_new_changed_or_outdated_messages_are_read_again(
     assert (todo.index, todo.remove) == (expected_index, expected_remove)
 
 
+@pytest.mark.parametrize(
+    "folder, path, expected",
+    [
+        ("/data/a@example.com", "/data/a@example.com/2026/1/2/x.eml", "2026/1/2/x.eml"),
+        ("data/a@example.com", "data/a@example.com/2026/1/2/x.eml", "2026/1/2/x.eml"),
+        ("/", "/2026/x.eml", "2026/x.eml"),
+    ],
+)
+def test_a_message_s_place_in_the_backup_is_its_path_below_the_folder(folder, path, expected):
+    assert index.relative(Path(path), Path(folder)) == expected
+    assert index.relative(Path(path), Path(folder)) == Path(path).relative_to(folder).as_posix()
+
+
 # ── results ──────────────────────────────────────────────────────────────────
 
 

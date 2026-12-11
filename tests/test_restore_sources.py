@@ -415,3 +415,24 @@ def test_a_folder_whose_index_names_files_outside_it_is_kept_to_itself(tmp_path,
     con.close()
     assert [m["file"] for m in manifest] == ["was missing", "was missing"]
     assert outside.is_file() and not list((tmp_path / "pruned").rglob("*.txt"))
+
+
+def test_a_symlink_in_the_folder_that_leads_out_of_it_is_not_followed(tmp_path, caplog):
+    outside = tmp_path / "outside.eml"
+    outside.write_text("Subject: not mail\n\na file outside the folder\n")
+    folder = tmp_path / "foreign"
+    con = gyb.open_backup(folder, "someone@example.com")
+    (folder / "2026").mkdir()
+    (folder / "2026" / "l1.eml").symlink_to(outside)
+    (folder / "2026" / "f1.eml").write_text("Subject: inside\n\nmail\n")
+    for uid in ("l1", "f1"):
+        cur = con.execute(
+            "INSERT INTO messages (message_filename, message_internaldate) VALUES (?, ?)",
+            (f"2026/{uid}.eml", "2026-01-01 00:00:00"),
+        )
+        con.execute("INSERT INTO uids (message_num, uid) VALUES (?, ?)", (cur.lastrowid, uid))
+    con.commit()
+    con.close()
+    assert [bm.gmail_id for bm in gyb.iter_backup(folder)] == ["f1"]
+    assert list(gyb.message_files(folder, ["l1", "f1"])) == ["f1"]
+    assert caplog.text.count("is outside the folder; skipped") == 1
