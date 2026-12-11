@@ -694,7 +694,8 @@ def undo(folder: Path, account: str, run: str) -> int:
     """
     Put a held run back into the backup and stop counting it as forgotten.
     Its meta.sqlite rows, search entries and catalogue rows come back with
-    `mailcellar meta`, the next search and `dedup index`. Returns how many.
+    `mailcellar meta`, the next backup or search, and `dedup index`.
+    Returns how many.
     """
     src = runs_dir(account) / run
     chain.append(folder, account, "undo", returning(folder, src))
