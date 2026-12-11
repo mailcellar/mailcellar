@@ -137,6 +137,67 @@ def body_text(msg) -> str:
     return " ".join(" ".join(chunks).split())
 
 
+def decoded_text(part) -> str:
+    """A text part's content as text: in its charset, else UTF-8; latin-1 for an unknown one."""
+    payload = part.get_payload(decode=True) or b""
+    charset = part.get_content_charset() or "utf-8"
+    try:
+        return payload.decode(charset, errors="replace")
+    except LookupError:
+        return payload.decode("latin-1", errors="replace")
+
+
+def text_parts(msg) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """
+    The decoded text/plain parts and text/html parts a reader sees, each in
+    message order. Attachments are left out.
+    """
+    plain, markup = [], []
+    for part in msg.walk():
+        if part.is_multipart() or part.get_content_maintype() != "text":
+            continue
+        if part.get_content_disposition() == "attachment":
+            continue
+        subtype = part.get_content_subtype()
+        if subtype == "plain":
+            plain.append(decoded_text(part))
+        elif subtype == "html":
+            markup.append(decoded_text(part))
+    return tuple(plain), tuple(markup)
+
+
+_HIDDEN_RE = re.compile(r"<(style|script|head|title)\b.*?</\1\s*>|<!--.*?-->", re.I | re.S)
+_MARKUP_RE = re.compile(r"<[^>]*>")
+# A line break at <br>, <hr>, a paragraph's start and any block's end: a blank
+# line between paragraphs, none between list items or table rows.
+_BREAK_RE = re.compile(r"<(?:br|hr|p|/(?:p|div|li|tr|h[1-6]|blockquote|table|ul|ol))\b[^>]*>", re.I)
+
+
+def html_text(markup: str) -> str:
+    """The text a reader sees in HTML: no tags, styles, scripts or comments; entities decoded."""
+    return " ".join(html.unescape(_MARKUP_RE.sub(" ", _HIDDEN_RE.sub(" ", markup))).split())
+
+
+def html_lines(markup: str) -> str:
+    """
+    html_text(), keeping the line breaks a reader sees: a blank line between
+    paragraphs, a line for each list item, table row or heading, and at most
+    one blank line in a row.
+    """
+    text = html.unescape(_MARKUP_RE.sub(" ", _BREAK_RE.sub("\n", _HIDDEN_RE.sub(" ", markup))))
+    return tidy_lines(text)
+
+
+def tidy_lines(text: str) -> str:
+    """Each line's spaces collapsed, at most one blank line in a row, none at either end."""
+    out: list[str] = []
+    for line in text.splitlines():
+        line = " ".join(line.split())
+        if line or (out and out[-1]):
+            out.append(line)
+    return "\n".join(out).strip("\n")
+
+
 def body_hash(msg) -> str:
     """SHA-256 of body_text(), or "" when the message has no text body."""
     text = body_text(msg)

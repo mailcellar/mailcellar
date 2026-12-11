@@ -10,9 +10,7 @@ meta.sqlite stays the size it is and PARSER_VERSION is not involved.
 
 import email.parser
 import email.policy
-import html
 import logging
-import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
@@ -20,7 +18,13 @@ from pathlib import Path
 
 from mailcellar.backup import sidecar
 from mailcellar.backup.gyb import backup_account, iter_backup
-from mailcellar.message import decode_header_value, recipients, strip_mbox_from_lines
+from mailcellar.message import (
+    decode_header_value,
+    html_text,
+    recipients,
+    strip_mbox_from_lines,
+    text_parts,
+)
 from mailcellar.progress import Progress
 
 logger = logging.getLogger(__name__)
@@ -44,41 +48,13 @@ class Document:
     body: str
 
 
-_HIDDEN_RE = re.compile(r"<(style|script|head|title)\b.*?</\1\s*>|<!--.*?-->", re.I | re.S)
-_TAG_RE = re.compile(r"<[^>]*>")
-
-
-def html_text(markup: str) -> str:
-    """The text a reader sees in HTML: no tags, styles, scripts or comments; entities decoded."""
-    return " ".join(html.unescape(_TAG_RE.sub(" ", _HIDDEN_RE.sub(" ", markup))).split())
-
-
-def _decoded(part) -> str:
-    payload = part.get_payload(decode=True) or b""
-    charset = part.get_content_charset() or "utf-8"
-    try:
-        return payload.decode(charset, errors="replace")
-    except LookupError:
-        return payload.decode("latin-1", errors="replace")
-
-
 def readable_body(msg) -> str:
     """
     The body as a reader sees it: the text/plain parts, or, for a message
     with only HTML, its HTML parts as text. Attachments are left out.
     Whitespace collapsed, at most MAX_BODY characters.
     """
-    plain, markup = [], []
-    for part in msg.walk():
-        if part.is_multipart() or part.get_content_maintype() != "text":
-            continue
-        if part.get_content_disposition() == "attachment":
-            continue
-        subtype = part.get_content_subtype()
-        if subtype == "plain":
-            plain.append(_decoded(part))
-        elif subtype == "html":
-            markup.append(_decoded(part))
+    plain, markup = text_parts(msg)
     text = " ".join(plain) if plain else " ".join(html_text(m) for m in markup)
     return " ".join(text.split())[:MAX_BODY]
 

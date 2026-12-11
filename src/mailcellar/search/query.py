@@ -127,12 +127,16 @@ def _path(hit: Hit, folder: Path | None) -> Path:
 
 
 def render(hit: Hit, folder: Path | None, offload: Offload | None) -> list[str]:
-    """A result's lines: date and sender; subject; file; if offloaded, how to restore it."""
+    """
+    A result's lines: date and sender; subject; file; how to read it; if
+    offloaded, how to restore it.
+    """
     date, path = _date(hit), _path(hit, folder)
     lines = [
         f"{date}  {hit.sender or '(no sender)'}",
         f"            {hit.subject or '(no subject)'}",
         f"            {path}",
+        f"            read it with: mailcellar show {hit.account} {hit.gmail_id}",
     ]
     if offload:
         lines.append(

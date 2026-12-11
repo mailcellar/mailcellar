@@ -30,6 +30,7 @@ COMMANDS = {
     ("restore",): "restore",
     ("export",): "export",
     ("search",): "search",
+    ("show",): "search",
     ("hold", "add"): "hold",
     ("hold", "list"): "hold",
     ("report", "storage"): "report",

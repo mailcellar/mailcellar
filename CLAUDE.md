@@ -31,6 +31,7 @@ uv run mailcellar forget [ACCOUNT ...] <--batch|--rule|--due|--empty|--undo RUN>
 uv run mailcellar restore ACCOUNT <--batch|--rule|--id|--offloaded|--all> [--to ACCOUNT] [--yes]
 uv run mailcellar restore ACCOUNT <--from-mbox FILE|--from-folder DIR> [--yes]
 uv run mailcellar search QUERY [ACCOUNT ...] [--offloaded] [--rule R] [--before DATE]
+uv run mailcellar show ACCOUNT ID [--format json] [--max-chars N] [--part N --to FILE]
 uv run mailcellar export ACCOUNT <--batch|--rule|--id|--offloaded|--all|--hold H> --to FILE.mbox|FILE.zip
 uv run mailcellar hold <add|list|show|release> [NAME] [ACCOUNT ...]   # legal holds
 uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|health|senders>
@@ -58,6 +59,7 @@ uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|heal
   config folder. Fine without asking:
   - dry runs, `config`, `count`, `verify`, `schedule status`, the reports;
   - `export`, read-only, with `--to` in the scratchpad (it copies mail);
+  - `show`, read-only; `--part` only with `--to` in the scratchpad;
   - `dedup index/match/plan`, `offload plan` and `search`, which write
     only their own files in the data root;
   - plain `backup` and `meta`, which add to and refresh the backup but
