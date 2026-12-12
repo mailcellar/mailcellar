@@ -54,6 +54,8 @@ def test_version_prints_the_installed_version(capsys):
     assert capsys.readouterr().out == f"mailcellar {metadata.version('mailcellar')}\n"
     assert cli.main(["-q", "--version"]) == 0  # -v and -q anywhere still apply
     assert capsys.readouterr().out.startswith("mailcellar ")
+    assert cli.main(["version"]) == 0  # the bare word, as with help
+    assert capsys.readouterr().out == f"mailcellar {metadata.version('mailcellar')}\n"
 
 
 def test_version_is_unknown_when_not_installed(monkeypatch):

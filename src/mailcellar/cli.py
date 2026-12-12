@@ -27,9 +27,9 @@ mailcellar: one command for the Gmail backups and what is done with them.
 backup, count and meta take every account in accounts.toml unless given
 some. Each command takes --help. Anywhere on the line, -v also shows
 Gmail's retries and waits, and -q shows only warnings and errors.
-mailcellar --version shows the installed version. The work is done by
-the modules each command dispatches to (backup/, dedup/, offload/,
-restore/, search/, show/, mcp/, report/, setup/, hold/).
+mailcellar --version (or version) shows the installed version. The work
+is done by the modules each command dispatches to (backup/, dedup/,
+offload/, restore/, search/, show/, mcp/, report/, setup/, hold/).
 """
 
 import difflib
@@ -376,7 +376,7 @@ def main(argv=None) -> int:
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(f"usage: mailcellar <command> [options]\n\n{SYNOPSIS}\n\n{FOOTER.strip()}")
         return 0 if argv else 2
-    if argv[0] == "--version":
+    if argv[0] in ("--version", "version"):
         import mailcellar
 
         print(f"mailcellar {mailcellar.version()}")

@@ -9,7 +9,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 ## Unreleased
 
 ### Added
-- `mailcellar --version` shows the installed version.
+- `mailcellar --version` (or `mailcellar version`) shows the installed
+  version.
 - The README and the scheduling guide say how to upgrade, and that the
   scheduled backup needs no change afterwards
   ([guide](docs/guide/scheduling.md#after-upgrading)).
