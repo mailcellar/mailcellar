@@ -9,23 +9,22 @@ Read-only towards the backups and Gmail: no Gmail access is needed.
 
 import argparse
 import logging
-import sqlite3
 import sys
 from contextlib import closing
-from pathlib import Path
 
-from mailcellar.backup import sidecar
 from mailcellar.backup.gyb import backup_account
 from mailcellar.paths import data_root
 from mailcellar.report.cli import parse_before, resolve_folders
 from mailcellar.report.db import AnalyticsError
 from mailcellar.search import db, index
 from mailcellar.search.query import (
+    ORDERS,
     Offload,
     QueryError,
     find,
     fts_query,
     keep,
+    read_offloads,
     render,
     render_json,
     render_tsv,
@@ -37,33 +36,14 @@ DEFAULT_LIMIT = 50
 FORMATS = {"tsv": render_tsv, "json": render_json}  # text is render()'s
 
 
-def read_offloads(folder: Path, account: str) -> dict[tuple[str, str], Offload]:
-    """The backup's messages offloaded now (not restored since), from meta.sqlite, read-only."""
-    path = sidecar.meta_path(folder)
-    if not path.is_file():
-        return {}
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-    try:
-        return {
-            (account, gid): Offload(batch, rule)
-            for gid, batch, rule in con.execute(
-                "SELECT gmail_id, batch, rule FROM offloaded WHERE restored_ms IS NULL"
-            )
-        }
-    except sqlite3.Error as exc:
-        logger.warning(f"{path}: cannot read what was offloaded ({exc}); run mailcellar meta")
-        return {}
-    finally:
-        con.close()
-
-
 def main(argv=None, prog: str | None = None) -> int:
     p = argparse.ArgumentParser(
         prog=prog or "mailcellar search",
         description="Find mail in the backups, offloaded mail included: by words in the "
         "sender, recipients, subject or body (not attachments). Words must all be found; "
         '"a phrase", from:, to: and subject: limit where, OR between two words takes either, '
-        "-word leaves a word out, and word* matches the start of words. Newest first.",
+        "-word leaves a word out, and word* matches the start of words. Newest first, "
+        "or with --sort relevance the best matches first.",
     )
     p.add_argument(
         "query", help='What to look for, in quotes if more than one word: "invoice 2024"'
@@ -89,7 +69,14 @@ def main(argv=None, prog: str | None = None) -> int:
         "--limit",
         type=int,
         default=DEFAULT_LIMIT,
-        help=f"Show at most N results, newest first (default {DEFAULT_LIMIT})",
+        help=f"Show at most N results (default {DEFAULT_LIMIT})",
+    )
+    p.add_argument(
+        "--sort",
+        choices=ORDERS,
+        default="date",
+        help="date: newest first (default); relevance: best matches first, a match in the "
+        "subject or sender counting most",
     )
     p.add_argument(
         "--no-update",
@@ -122,7 +109,7 @@ def main(argv=None, prog: str | None = None) -> int:
                 stats = index.update(con, folder)
                 if stats.errors:
                     logger.warning(f"{stats.account}: {stats.errors:,} messages could not be read")
-        hits = find(con, match, list(by_account), after_ms, before_ms)
+        hits = find(con, match, list(by_account), after_ms, before_ms, args.sort)
 
     offloads: dict[tuple[str, str], Offload] = {}
     for account, folder in by_account.items():
@@ -140,8 +127,9 @@ def main(argv=None, prog: str | None = None) -> int:
             print("\n".join(render(*found)))
         else:
             print(FORMATS[args.format](*found))
+    which = "best" if args.sort == "relevance" else "newest"
     more = (
-        f"; showing the newest {len(shown):,} (--limit for more)" if len(shown) < len(hits) else ""
+        f"; showing the {which} {len(shown):,} (--limit for more)" if len(shown) < len(hits) else ""
     )
     count = f"{len(hits):,} {'match' if len(hits) == 1 else 'matches'}{more}"
     say(f"\n{count}" if args.format == "text" else count)

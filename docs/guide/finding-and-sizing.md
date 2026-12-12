@@ -35,7 +35,8 @@ language is small:
 Narrow with `--offloaded` (only mail taken out of Gmail), `--rule`, `--batch`,
 `--after` and `--before`. A date is `YYYY-MM-DD` or a time ago (`90d`, `3w`, `6m`, `2y`).
 Results are newest first, at most 50 (`--limit`), each with its date,
-sender, subject and `.eml` file. The exit status is 1 when nothing matches.
+sender, subject and `.eml` file; `--sort relevance` puts the best matches
+first. The exit status is 1 when nothing matches.
 
 ### From a result to the message
 
