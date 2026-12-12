@@ -132,6 +132,8 @@ FILLER = "Lorem ipsum dolor sit amet. " * 12
 def test_words_fold_as_the_index_folds_them():
     assert fold("Café") == fold("CAFE") == "cafe"
     assert fold("Ñandú") == "nandu"
+    assert fold("Straße") == "straße" and fold("ﬁle") == "ﬁle"  # as unicode61 leaves them
+    assert fold("σοφος") == fold("ΣΟΦΟΣ") == "σοφοσ"
     assert [w for w, _, _ in tokens("re_sent: e-mail, Zürich!")] == [
         "re",
         "sent",
@@ -164,6 +166,22 @@ def test_a_prefix_matches_the_start_of_words():
     body = FILLER + "the reporting period ends. " + FILLER
     assert "reporting period" in snippet(body, parse("report*"), width=60)
     assert "reporting" not in snippet(body, parse("report"), width=60)
+
+
+def test_a_phrase_longer_than_the_snippet_shows_its_start():
+    phrase = " ".join(f"w{i}" for i in range(60))  # about 250 characters
+    body = FILLER + phrase + " " + FILLER
+    got = snippet(body, parse(f'"{phrase}"'))
+    assert got.startswith("…w0 w1 w2") and got.endswith(" w41…") and len(got) <= 162
+    for query in (f'"{phrase}" ipsum', f'ipsum "{phrase}"'):
+        assert len(snippet(body, parse(query))) <= 162
+
+
+def test_a_window_holds_the_whole_of_a_phrase_that_ends_after_a_later_word():
+    phrase = "x1 gamma " + " ".join(f"x{i}" for i in range(2, 40))  # gamma inside the phrase
+    body = FILLER + "aaa " + phrase + " " + FILLER
+    got = snippet(body, parse(f'aaa "{phrase}" gamma'), width=len(phrase) + 2)
+    assert phrase in got
 
 
 def test_without_a_match_in_the_body_a_snippet_is_the_opening():
