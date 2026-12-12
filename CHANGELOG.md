@@ -9,6 +9,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 ## Unreleased
 
 ### Added
+- A guide to asking an AI client about your mail through `mcp`
+  ([guide](docs/guide/ai-client.md)).
 - The FAQ's comparison with other tools includes Google's Gmail MCP
   server, and how `mailcellar mcp` differs
   ([FAQ](docs/guide/faq.md#how-does-it-compare-with-other-tools)).
