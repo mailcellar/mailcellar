@@ -384,6 +384,7 @@ def test_the_server_end_to_end_speaks_only_protocol_on_stdout_and_loads_no_token
         request(
             3, "tools/call", {"name": "read_message", "arguments": {"account": "a@", "id": "m1"}}
         ),
+        request(4, "tools/call", {"name": "search", "arguments": {"query": "is:bulk label:a"}}),
     ]
     out = subprocess.run(
         [sys.executable, "-c", code, "mcp", "--data", str(data)],
@@ -393,7 +394,7 @@ def test_the_server_end_to_end_speaks_only_protocol_on_stdout_and_loads_no_token
         check=True,
     )
     replies = [json.loads(line) for line in out.stdout.splitlines()]
-    assert [r["id"] for r in replies] == [0, 1, 2, 3]
+    assert [r["id"] for r in replies] == [0, 1, 2, 3, 4]
     assert not any(r["result"].get("isError") for r in replies)
     assert out.stderr.splitlines()[-1] == "[]"
     assert "t connected (protocol 2025-11-25)" in out.stderr

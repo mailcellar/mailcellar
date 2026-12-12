@@ -31,15 +31,16 @@ Operators narrow by what the backup records about each message in
 
 | Operator | Finds mail |
 | --- | --- |
-| `label:NAME` | with a label whose name contains NAME, ignoring case. Over IMAP, a folder, `starred` (flagged) or `unread` |
+| `label:NAME` | with a label whose name contains NAME, ignoring case. Over IMAP, a folder, `starred` (flagged) or `unread`; the inbox, and the folders the server marks as sent, drafts, junk or trash (or names so), go by `inbox`, `sent`, `draft`, `spam` and `trash` |
 | `has:attachment` | with an attachment (not an image shown in the body) |
 | `filename:TEXT` | with an attachment whose filename contains TEXT, such as `filename:pdf` |
 | `cc:TEXT` | with TEXT in a Cc address or name |
 | `list:TEXT` | from a mailing list whose List-Id contains TEXT |
-| `is:bulk` | with the bulk signals [`report bulk`](report.md#report-bulk) counts: a List-Id or List-Unsubscribe header, `Precedence: bulk`, or Gmail's Promotions, Updates or Forums category |
+| `is:bulk` | with the bulk signals [`report bulk`](report.md#report-bulk) counts: a List-Id or List-Unsubscribe header, a `Precedence` of bulk, list or junk, or Gmail's Promotions, Updates or Forums category |
 
 Put `-` before an operator to leave its mail out (`-is:bulk`), and quote a
-value with spaces (`label:"old receipts"`). A query can be operators alone:
+value with spaces (`label:"old receipts"`). A value already matches
+what contains it, so it takes no `*`. A query can be operators alone:
 `mailcellar search "has:attachment filename:pdf" --after 2023-01-01` lists
 every message with a PDF since 2023. Without words, `--sort relevance`
 has nothing to rank by, so results come newest first. `OR` works between

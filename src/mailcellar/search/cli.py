@@ -136,7 +136,7 @@ def main(argv=None, prog: str | None = None) -> int:
         what = "message found isn't" if unrecorded == 1 else "messages found aren't"
         logger.warning(
             f"{unrecorded:,} {what} in meta.sqlite yet, so operators such as label: can't "
-            "see them; run mailcellar meta"
+            f"see {'it' if unrecorded == 1 else 'them'}; run mailcellar meta"
         )
     # tsv and json keep stdout for results; what is said about them goes to stderr
     say = print if args.format == "text" else logger.info
