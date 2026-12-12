@@ -8,6 +8,11 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 
 ## Unreleased
 
+### Added
+- The FAQ's comparison with other tools includes Google's Gmail MCP
+  server, and how `mailcellar mcp` differs
+  ([FAQ](docs/guide/troubleshooting.md#how-does-it-compare-with-other-tools)).
+
 ### Fixed
 - `forget --undo` puts back each message's thread, date, size and labels,
   which `forget` now keeps with the held run. Before, mail the mailbox had
