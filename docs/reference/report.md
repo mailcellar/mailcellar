@@ -18,7 +18,8 @@ mailcellar report senders personal --top 30  # top senders and domains in one ba
 ```
 
 Reports read only the local backups, never the mailboxes. Each takes `--help`,
-and prints notes on what its columns mean.
+and prints notes on what its columns mean. An AI client can ask for most of
+them through the [MCP server](mcp.md)'s `report` tool.
 
 ## Options
 

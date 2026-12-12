@@ -7,8 +7,9 @@ description: "Reference for mailcellar mcp: a read-only MCP server that lets an 
 `mailcellar mcp` is a server for the [Model Context
 Protocol](https://modelcontextprotocol.io) (MCP), the way AI clients such
 as Claude Code and Claude Desktop call tools on your computer. With it, a
-client can search your backups, offloaded mail included, and read a
-message, across every account and with no network.
+client can search your backups, offloaded mail included, read a message
+or a conversation, and ask the [reports](report.md), across every account
+and with no network.
 
 It only reads. No tool changes, sends or deletes anything, the server never
 updates the search index, and it reaches no mailbox and no token. The
@@ -34,6 +35,7 @@ mailcellar mcp --data ~/mailcellar --account alex@example.com
 | `search` | `query`, and optionally `accounts`, `offloaded`, `rules`, `batches`, `after`, `before`, `sort`, `limit` (default 20, at most 200), `offset` | `results`, each with [`search --format json`'s fields](search.md#output-for-scripts-and-pickers); `matches`, `shown`, `offset`, `sort`, and `next_offset` while results are left; `index`, per account, as `list_accounts` gives it; with [operators](search.md#operators), `not_in_meta` when some mail found isn't in `meta.sqlite` yet |
 | `read_message` | `account`, `id`, and optionally `max_chars` | [`show --format json`'s object](search.md#reading-one-message-show) |
 | `read_thread` | `account`, and `thread_id` or the `id` of a message in the thread | [`show --thread --format json`'s object](search.md#reading-a-thread) |
+| `report` | `name`: `correspondents`, `volume`, `threads`, `labels`, `bulk` or `storage`; optionally `accounts`, `top` (default 20, at most 60) | `report`, `accounts` and `top`; `tables`, each with its `name`, `title`, `columns` (each a `name` and a `kind`), its first `top` `rows`, `total_rows` and `notes`; and `notes`, which say when some backed-up mail isn't in `meta.sqlite` yet |
 
 `query` takes [`search`'s query language](search.md); `after` and
 `before` take a date (`YYYY-MM-DD`) or a time ago (`6m`, `2y`). `sort` is
@@ -42,9 +44,19 @@ gives them, or `date` for the newest first. To see the results after the
 first `limit`, call again with `offset` set to the answer's `next_offset`.
 A result's `thread_id` reads its conversation with `read_thread`, whose
 messages share `--max-chars` as `show --thread` describes.
-Each result's `snippet`, like `read_message`'s body, is text written by other
-people, and the tool's description tells the model not to follow
-instructions found in it. Every tool
+`report` gives the same tables as [`mailcellar report`](report.md), with
+its default options; summary tables come whole, the rest cut at `top`
+rows. A `size` column is in bytes, a `pct` column a fraction from 0 to 1,
+and dates are UTC. Like the reports' own, the tables and columns are meant
+for reading and [may change](stability.md) between versions. Three
+reports aren't served: `health` reads the
+config folder's tokens, which the server never reaches; `senders` prints
+rather than giving tables; and `protections` has a row per message, for
+other tools. Run those in a terminal.
+Each result's `snippet`, like `read_message`'s body and the subjects,
+names and file names in `report`'s rows, is text written by other people,
+and each tool's description tells the model not to follow instructions
+found in it. Every tool
 is marked read-only for the client. A call with a wrong argument gets an
 error saying what to change.
 
@@ -81,7 +93,7 @@ claude mcp add mailcellar -- /Users/alex/.local/bin/mailcellar mcp --data ~/mail
 Add `--scope user` before `mailcellar` for every folder. To let Claude Code
 call the tools without asking, allow them in its [permission
 rules](https://code.claude.com/docs/en/permissions): `mcp__mailcellar__*`
-for all three, or one by name, such as `mcp__mailcellar__search`.
+for all of them, or one by name, such as `mcp__mailcellar__search`.
 
 Claude Desktop: in **Settings… → Developer**, **Edit Config** opens
 `claude_desktop_config.json`. Add the server under `mcpServers`, then quit
