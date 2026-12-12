@@ -11,7 +11,11 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 ### Added
 - The FAQ's comparison with other tools includes Google's Gmail MCP
   server, and how `mailcellar mcp` differs
-  ([FAQ](docs/guide/troubleshooting.md#how-does-it-compare-with-other-tools)).
+  ([FAQ](docs/guide/faq.md#how-does-it-compare-with-other-tools)).
+
+### Changed
+- The FAQ has a page of its own, apart from Troubleshooting
+  ([FAQ](docs/guide/faq.md)).
 
 ### Fixed
 - `forget --undo` puts back each message's thread, date, size and labels,

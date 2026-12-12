@@ -85,13 +85,13 @@ Google Cloud project or an app password. It has no mail client of its own
 (`show` prints one message; export a maildir or an mbox to browse in one),
 doesn't run on Windows, and is one person's backup, not an organisation's
 archive
-([how it compares](https://mailcellar.github.io/mailcellar/guide/troubleshooting/#how-does-it-compare-with-other-tools)).
+([how it compares](https://mailcellar.github.io/mailcellar/guide/faq/#how-does-it-compare-with-other-tools)).
 
 **Not the Mac app of the same name.** mailcellar is free and open source,
 installed from PyPI, with no paid edition and nothing else to download. A
 paid macOS app sold as "Mailcellar" on newmac.app is unrelated to this
 project
-([how to tell](https://mailcellar.github.io/mailcellar/guide/troubleshooting/#is-this-the-mac-app-called-mailcellar)).
+([how to tell](https://mailcellar.github.io/mailcellar/guide/faq/#is-this-the-mac-app-called-mailcellar)).
 
 ## Commands
 
@@ -236,8 +236,10 @@ The [documentation site](https://mailcellar.github.io/mailcellar/) has the guide
   audit, in the mailbox and the backup, and hand it over.
 - [Recovering when something goes wrong](https://mailcellar.github.io/mailcellar/guide/recovery/): an expired
   token, a long gap, an interrupted run, a lost data root.
-- [Troubleshooting and FAQ](https://mailcellar.github.io/mailcellar/guide/troubleshooting/): slow runs, `count`
-  results, chats, why not Takeout.
+- [Troubleshooting](https://mailcellar.github.io/mailcellar/guide/troubleshooting/): slow runs, `count`
+  results, chats, storage still full, weekly sign-ins.
+- [FAQ](https://mailcellar.github.io/mailcellar/guide/faq/): why not Takeout, how it compares with other
+  tools, what is ever deleted, the Mac app of the same name.
 
 **Command reference**, every command and option:
 

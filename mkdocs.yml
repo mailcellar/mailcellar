@@ -59,7 +59,8 @@ nav:
       - Exporting mail: guide/exporting.md
       - Keeping mail on hold: guide/legal-holds.md
       - Recovering when something goes wrong: guide/recovery.md
-      - Troubleshooting and FAQ: guide/troubleshooting.md
+      - Troubleshooting: guide/troubleshooting.md
+      - FAQ: guide/faq.md
   - How it works: architecture.md
   - Command reference:
       - reference/index.md
