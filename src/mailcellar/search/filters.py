@@ -106,11 +106,9 @@ def read(folders: dict[str, Path], filters: Iterable[Filter]) -> Found:
         return Found(frozenset(), {k: frozenset() for k in wanted})
     con, accounts = open_sidecars(with_meta)
     try:
-        recorded = {
-            (account, gid)
-            for i, account in enumerate(accounts)
-            for (gid,) in con.execute(f"SELECT gmail_id FROM s{i}.messages")
-        }
+        # all_messages leaves out a restored message's old ID, as bm does; one an
+        # index not yet brought up to date still holds counts as unrecorded
+        recorded = set(con.execute("SELECT account, gmail_id FROM all_messages"))
         holds: dict[tuple[str, str], frozenset[Key]] = {}
         for kind, value in wanted:
             if kind == "is":  # the bulk report's own test, over all the accounts at once

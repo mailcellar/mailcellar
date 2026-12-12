@@ -150,6 +150,7 @@ def test_a_query_can_be_operators_alone_and_still_leave_words_out():
         ("has:pdf", "has: takes attachment"),
         ("is:read", "is: takes bulk"),
         ('label:""', "label: needs something to look for"),
+        ("label:work*", "leave out the \\*"),
         ("label:a OR label:b", "OR goes between words"),
         ("invoice OR label:a", "OR goes between words"),
         ("label:a OR invoice", "OR goes between words"),
@@ -698,9 +699,21 @@ def test_mail_meta_lacks_is_counted_not_matched(described, capsys):
     assert search("label:work", "--sort", "relevance") == 0
     out, err = capsys.readouterr()
     assert "showing" not in out and "2 matches" in out
-    assert "1 message found isn't in meta.sqlite yet" in err
+    assert "1 message found isn't in meta.sqlite yet" in err and "can't see it;" in err
     assert search("note") == 0  # without operators d4 is found as before
     assert found(capsys) == ["d4"]
+
+
+def test_an_old_id_an_outdated_index_still_holds_is_unrecorded_not_let_through(described, capsys):
+    search("news")  # the index holds d2
+    capsys.readouterr()
+    with closing(sidecar.open_meta(described)) as con, con:
+        sidecar.record_restored(con, "d2", "n2", "import", "run", 2_000)
+    assert search("-is:bulk label:inbox", "--no-update") == 0
+    err = capsys.readouterr().err
+    search("-is:bulk label:inbox", "--no-update")
+    assert found(capsys) == ["d1"]  # not d2, which is bulk
+    assert "2 messages found aren't in meta.sqlite" in err  # d2's old ID, and d4
 
 
 def test_the_limit_shows_the_newest_and_says_how_many_more(backup, capsys):

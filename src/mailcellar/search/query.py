@@ -112,6 +112,8 @@ def _filter(kind: str, value: str, negated: bool) -> Filter:
         raise QueryError(f"{kind}: takes {wanted}, as in {kind}:{wanted}")
     if not value:
         raise QueryError(f"{kind}: needs something to look for, as in {kind}:example")
+    if "*" in value:
+        raise QueryError(f"{kind}: finds what contains its value already, so leave out the *")
     return Filter(kind, value, negated)
 
 
