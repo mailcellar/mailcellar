@@ -94,6 +94,15 @@ program at that same path, so the next scheduled backup runs the new
 version. A new version migrates the backup's databases itself the first
 time it opens them ([What stays stable](../reference/stability.md)).
 
+Just after a release, `uv tool upgrade mailcellar` may say there is
+nothing to upgrade. uv keeps a copy of PyPI's list of versions for a
+while, and a copy saved before the release doesn't list the new version.
+This fetches mailcellar's list again and upgrades:
+
+```bash
+uv tool upgrade mailcellar --reinstall-package mailcellar
+```
+
 Run `schedule install` again only if that path changes: when you move
 between uv, pipx and a clone, for instance. `schedule install --print` shows
 the path the agent would run.
