@@ -9,21 +9,41 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  test:
     # Formatting, lint and the tests. The tests are offline: they use fakes,
     # never Gmail, so no secrets are needed.
+    name: test (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.14 is the floor (requires-python in pyproject.toml and
+        # .python-version); newer releases follow it.
+        python: ["3.14", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: true # Python comes from .python-version
+          enable-cache: true
+          python-version: ${{ matrix.python }} # sets UV_PYTHON, over .python-version
       - run: uv sync --locked
       - run: uv run ruff format --check
       - run: uv run ruff check
       - run: uv run pytest --cov
         env:
           HYPOTHESIS_PROFILE: ci  # more generated examples than a local run
+
+  check:
+    # The one status the main branch's ruleset requires: it passes only when
+    # every Python in the matrix passed, so adding one needs no ruleset change.
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULT: ${{ needs.test.result }}
+        run: test "$RESULT" = success

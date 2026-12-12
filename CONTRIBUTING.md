@@ -19,8 +19,8 @@ uv run pytest -m mcp_client               # mcp against the MCP SDK's client (uv
 uv run ruff format && uv run ruff check   # format, then lint; both must pass
 ```
 
-CI runs the same three checks on every push and pull request
-([.github/workflows/ci.yml](.github/workflows/ci.yml)). Read
+CI runs the same three checks on every push and pull request, on Python 3.14
+and 3.15 ([.github/workflows/ci.yml](.github/workflows/ci.yml)). Read
 [docs/architecture.md](docs/architecture.md) first.
 
 ## Rules for changes
