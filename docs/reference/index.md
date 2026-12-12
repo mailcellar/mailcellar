@@ -22,3 +22,15 @@ Every command and option. For a task from start to finish, see the
 | [Legal holds](hold.md) | `hold` |
 | [Reports](report.md) | `report` |
 | [What stays stable](stability.md) | what 1.0 promises not to break, and how old names are retired |
+
+## Accounts and output
+
+`backup`, `count` and `meta` take every configured account unless given
+some (an address, a config name like `work`, or a unique part of an
+address). Each command takes `--help`.
+
+Results go to stdout; progress, warnings and errors go to stderr. Add `-v`
+anywhere on the line to also see the server's retries and rate-limit waits
+(waits of 10 seconds or more show without it), or `-q` to see only warnings
+and errors. `search --format json` (or `tsv`) prints one result per line,
+for scripts and pickers such as fzf.
