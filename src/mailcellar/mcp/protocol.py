@@ -150,10 +150,11 @@ def respond(
 
 def tool_reply(call: ToolCall, value: dict | None, problem: str | None) -> dict:
     """
-    tools/call's response: the tool's result as JSON text, or the problem
-    as a tool error, which the model sees and can correct.
+    tools/call's response: the tool's result as compact JSON text (a model
+    reads it, and indenting only makes it longer), or the problem as a tool
+    error, which the model sees and can correct.
     """
     if problem is not None:
         return result(call.id, {"content": [{"type": "text", "text": problem}], "isError": True})
-    text = json.dumps(value, ensure_ascii=False, indent=1)
+    text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
     return result(call.id, {"content": [{"type": "text", "text": text}], "isError": False})

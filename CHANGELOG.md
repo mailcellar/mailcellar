@@ -29,6 +29,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - The MCP `search` tool puts the best matches first by default;
   `sort: date` gives the newest first, as before
   ([reference](docs/reference/mcp.md)).
+- The MCP server answers in compact JSON, without indentation, so answers
+  take less of a model's context.
 
 ### Fixed
 - The guide to finding mail covers IMAP mailboxes too, rather than

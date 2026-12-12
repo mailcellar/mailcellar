@@ -115,7 +115,7 @@ def test_a_tool_call_is_handed_to_the_io_layer_and_its_answer_wrapped():
     _, call = respond(request(2, "tools/call", {"name": "search", "arguments": {"query": "x"}}))
     assert call == protocol.ToolCall(2, "search", {"query": "x"})
     ok = protocol.tool_reply(call, {"café": 1}, None)["result"]
-    assert ok["isError"] is False and json.loads(ok["content"][0]["text"]) == {"café": 1}
+    assert ok["isError"] is False and ok["content"][0]["text"] == '{"café":1}'  # compact
     bad = protocol.tool_reply(call, None, "query is required")["result"]
     assert bad == {"content": [{"type": "text", "text": "query is required"}], "isError": True}
     _, reply = respond(request(3, "tools/call", {"name": "delete_everything"}))
@@ -186,16 +186,16 @@ def test_report_s_arguments_are_checked_and_a_report_left_out_says_why():
     accounts = (ACCOUNT, OTHER)
     got = tools.report_request({"name": "Volume"}, accounts)
     assert got == tools.Report("volume", accounts, tools.DEFAULT_TOP)
-    got = tools.report_request({"name": "bulk", "accounts": ["other"], "top": 60}, accounts)
-    assert got == tools.Report("bulk", (OTHER,), 60)
+    got = tools.report_request({"name": "bulk", "accounts": ["other"], "top": 100}, accounts)
+    assert got == tools.Report("bulk", (OTHER,), 100)
     for arguments, why in [
         ({}, "name is required"),
         ({"name": "health"}, "no health report: it reads the config folder's tokens"),
         ({"name": "senders"}, "no senders report: it prints rather than"),
         ({"name": "protections"}, "no protections report: it has a row per message"),
         ({"name": "sizes"}, "name must be one of correspondents, volume, threads"),
-        ({"name": "volume", "top": 0}, "top must be from 1 to 60"),
-        ({"name": "volume", "top": 61}, "top must be from 1 to 60"),
+        ({"name": "volume", "top": 0}, "top must be from 1 to 100"),
+        ({"name": "volume", "top": 101}, "top must be from 1 to 100"),
         ({"name": "volume", "accounts": ["example"]}, "matches 2 of the accounts"),
         ({"name": "volume", "csv": "out"}, "unknown argument 'csv'"),
     ]:

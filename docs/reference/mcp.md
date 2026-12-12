@@ -35,7 +35,7 @@ mailcellar mcp --data ~/mailcellar --account alex@example.com
 | `search` | `query`, and optionally `accounts`, `offloaded`, `rules`, `batches`, `after`, `before`, `sort`, `limit` (default 20, at most 200), `offset` | `results`, each with [`search --format json`'s fields](search.md#output-for-scripts-and-pickers); `matches`, `shown`, `offset`, `sort`, and `next_offset` while results are left; `index`, per account, as `list_accounts` gives it; with [operators](search.md#operators), `not_in_meta` when some mail found isn't in `meta.sqlite` yet |
 | `read_message` | `account`, `id`, and optionally `max_chars` | [`show --format json`'s object](search.md#reading-one-message-show) |
 | `read_thread` | `account`, and `thread_id` or the `id` of a message in the thread | [`show --thread --format json`'s object](search.md#reading-a-thread) |
-| `report` | `name`: `correspondents`, `volume`, `threads`, `labels`, `bulk` or `storage`; optionally `accounts`, `top` (default 20, at most 60) | `report`, `accounts` and `top`; `tables`, each with its `name`, `title`, `columns` (each a `name` and a `kind`), its first `top` `rows`, `total_rows` and `notes`; and `notes`, which say when some backed-up mail isn't in `meta.sqlite` yet |
+| `report` | `name`: `correspondents`, `volume`, `threads`, `labels`, `bulk` or `storage`; optionally `accounts`, `top` (default 20, at most 100) | `report`, `accounts` and `top`; `tables`, each with its `name`, `title`, `columns` (each a `name` and a `kind`), its first `top` `rows`, `total_rows` and `notes`; and `notes`, which say when some backed-up mail isn't in `meta.sqlite` yet |
 
 `query` takes [`search`'s query language](search.md); `after` and
 `before` take a date (`YYYY-MM-DD`) or a time ago (`6m`, `2y`). `sort` is
