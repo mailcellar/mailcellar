@@ -2,3 +2,4 @@
 - [Empty-sentinel lookups](empty-sentinel-lookups.md) — '' means unknown in meta.sqlite; probe empty keys and superseded IDs at every entry point
 - [Guard hook review](guard-hook-review.md) — PreToolUse hooks: worktree cwd vs CLAUDE_PROJECT_DIR, shlex newline/heredoc, py3.9 fail-open
 - [MCP server promises](mcp-server-promises.md) — new MCP tool: untrusted-text warning, e2e module-load coverage, CLI defaults
+- [Interrupted multi-store ops](interrupted-multistore-ops.md) — forget/undo: probe a rerun after a crash between commits, and a selection where nothing moves
