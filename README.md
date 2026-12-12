@@ -30,6 +30,11 @@ Gmail, Google Workspace and any IMAP mailbox.
 - **Several providers, or moving.** One backup, search and set of reports
   across Gmail and IMAP; `restore --to` copies mail between accounts,
   labels to folders and back ([Restoring mail](https://mailcellar.github.io/mailcellar/guide/restore/)).
+- **You ask an AI assistant about your mail.** `mailcellar mcp` lets an AI
+  client such as Claude Code or Claude Desktop search and read your
+  backups, offloaded mail included, and see the reports. It can't change,
+  send or delete anything, and reaches no mailbox
+  ([Serving the backups to an AI client](https://mailcellar.github.io/mailcellar/reference/mcp/)).
 - **You use gyb.** Your folders work as they are, and gain offloading,
   search, scoped restore and checks ([Migrating from gyb](https://mailcellar.github.io/mailcellar/guide/from-gyb/)).
 - **You run a Workspace domain.** Unattended, read-only backups of every
@@ -49,8 +54,10 @@ Gmail, Google Workspace and any IMAP mailbox.
 - **Offload** old mail by rule, in stages you check: plan, review, mark,
   look in your mail client, then trash. The backup is checked for every
   message before it goes, and nothing is ever deleted permanently.
-- **Find and restore**: search the backups, offloaded mail included, and
-  put mail back into the same account or another.
+- **Find, read and restore**: search the backups, offloaded mail
+  included, read a message or its whole thread, and put mail back into the
+  same account or another. An AI client can search and read them too,
+  read-only, through MCP.
 - **Deduplicate, export and report**: remove duplicate copies within and
   across accounts, copy mail out (an mbox, a zip, a maildir, or just the
   attachments), and see what takes up the space.
@@ -75,14 +82,18 @@ and your disk. An IMAP account, Gmail included, needs only its password
 (an app password, where the provider asks for one); Gmail can instead be
 read through the Gmail API with your own Google Cloud project (about ten
 minutes to set up,
-[guide](https://mailcellar.github.io/mailcellar/guide/google-cloud/)). mailcellar is in beta: it is used
-on real mailboxes, and its backups are in gyb's fixed format, but commands
-and options may still change before 1.0. It runs on macOS and Linux and
-needs Python 3.14, which uv installs for you.
+[guide](https://mailcellar.github.io/mailcellar/guide/google-cloud/)). If you connect an AI client with
+`mcp`, what it reads goes to the model it uses.
+
+**Status.** mailcellar is in beta: it is used on real mailboxes, and its
+backups are in gyb's fixed format, but commands and options may still
+change before 1.0. It runs on macOS and Linux and needs Python 3.14, which
+uv installs for you.
 
 **Not for everyone.** It's a command-line tool for people who can set up a
 Google Cloud project or an app password. It has no mail client of its own
-(`show` prints one message; export a maildir or an mbox to browse in one),
+(`show` prints a message or its thread; export a maildir or an mbox to
+browse in one),
 doesn't run on Windows, and is one person's backup, not an organisation's
 archive
 ([how it compares](https://mailcellar.github.io/mailcellar/guide/faq/#how-does-it-compare-with-other-tools)).
@@ -93,43 +104,6 @@ paid macOS app sold as "Mailcellar" on newmac.app is unrelated to this
 project
 ([how to tell](https://mailcellar.github.io/mailcellar/guide/faq/#is-this-the-mac-app-called-mailcellar)).
 
-## Commands
-
-```
-mailcellar setup   [ADDRESS]       add a Gmail account (OAuth client) or an IMAP one (--imap)
-mailcellar auth    [ACCOUNT ...]   sign in to the Gmail API, or renew a token
-mailcellar backup  [ACCOUNT ...]   incremental backups in gyb's format
-mailcellar count   [ACCOUNT ...]   compare the mailbox with the backup
-mailcellar meta    [ACCOUNT ...]   fill the per-message sidecar for older mail
-mailcellar verify  [ACCOUNT ...]   check that the backup's files are still intact
-mailcellar schedule install|status|remove   run backups regularly, unattended
-mailcellar dedup   …               find duplicates and remove them from the mailbox, in stages
-mailcellar offload …               take old mail out of the mailbox, keeping it in the backup
-mailcellar forget  [ACCOUNT ...] … delete mail from the backup on purpose, held 30 days first
-mailcellar restore ACCOUNT …       put backed-up mail back, into its account or another
-mailcellar export  ACCOUNT …       copy mail out: an mbox, a zip, a maildir, or the attachments
-mailcellar search  QUERY …         find mail in the backups, offloaded mail included
-mailcellar show    ACCOUNT ID      print a message or its thread, or copy out an attachment
-mailcellar mcp                     let an AI client search and read the backups, read-only
-mailcellar hold    add|list|show|release   keep mail for a dispute or an audit
-mailcellar report  …               storage, bulk mail, volume, threads, labels, correspondents,
-                                   protections, backup health, top senders
-mailcellar config                  where the config and data live; each account's state
-```
-
-`backup`, `count` and `meta` take every configured account unless given
-some (an address, a config name like `work`, or a unique part of an
-address). Each command takes `--help`.
-
-Results go to stdout; progress, warnings and errors go to stderr. Add `-v`
-anywhere on the line to also see the server's retries and rate-limit waits
-(waits of 10 seconds or more show without it), or `-q` to see only warnings
-and errors.
-`search --format json` (or `tsv`) prints one result per line, for
-scripts and pickers such as fzf.
-
-How it fits together: [How it works](https://mailcellar.github.io/mailcellar/architecture/).
-
 ## Quick start
 
 You need [uv](https://docs.astral.sh/uv/) (it provides Python 3.14).
@@ -138,13 +112,10 @@ You need [uv](https://docs.astral.sh/uv/) (it provides Python 3.14).
    ```bash
    uv tool install mailcellar    # from PyPI; puts the mailcellar command on your PATH
    ```
-   `pipx install mailcellar` works too, with Python 3.14. To run it from a
-   clone instead, see [Development](#development). Upgrade later with
-   `uv tool upgrade mailcellar` (or `pipx upgrade mailcellar`);
-   `mailcellar --version` shows which version you have. If uv finds nothing
-   to upgrade just after a release,
-   [After upgrading](https://mailcellar.github.io/mailcellar/guide/scheduling/#after-upgrading)
-   says why and what to run instead.
+   `pipx install mailcellar` works too, with Python 3.14; to run it from a
+   clone, see [Development](#development). Upgrade with
+   `uv tool upgrade mailcellar`
+   ([After upgrading](https://mailcellar.github.io/mailcellar/guide/scheduling/#after-upgrading)).
 2. **Add an account**, one of these two ways.
 
    **Gmail or Google Workspace, through the Gmail API.** Create an OAuth client in the
@@ -198,9 +169,32 @@ You need [uv](https://docs.astral.sh/uv/) (it provides Python 3.14).
    or renew with `mailcellar auth alex --scope readonly --renew`. An IMAP
    account has no token to renew. See
    [Scheduled backups](https://mailcellar.github.io/mailcellar/guide/scheduling/).
+5. **Optionally, let an AI client read it.** For Claude Code, with the
+   full path that `command -v mailcellar` prints:
+   ```bash
+   claude mcp add mailcellar -- /Users/alex/.local/bin/mailcellar mcp --data ~/mailcellar
+   ```
+   Claude Desktop, and what the tools return:
+   [Serving the backups to an AI client](https://mailcellar.github.io/mailcellar/reference/mcp/#registering-it-with-a-client).
 
 Then [keep the backup safe](https://mailcellar.github.io/mailcellar/guide/backing-up/), and when you want old
 mail out of the mailbox, [offload it](https://mailcellar.github.io/mailcellar/guide/offloading/).
+
+## Commands
+
+| To | Commands | Reference |
+| --- | --- | --- |
+| Add an account, and see where things are | `setup`, `auth`, `config` | [Configuration](https://mailcellar.github.io/mailcellar/reference/configuration/) |
+| Back up, check and schedule | `backup`, `count`, `verify`, `schedule` | [Backups](https://mailcellar.github.io/mailcellar/reference/backup/), [Scheduling](https://mailcellar.github.io/mailcellar/reference/configuration/) |
+| Find and read mail, yourself or through an AI client | `search`, `show`, `report`, `mcp` | [Searching](https://mailcellar.github.io/mailcellar/reference/search/), [Reports](https://mailcellar.github.io/mailcellar/reference/report/), [MCP](https://mailcellar.github.io/mailcellar/reference/mcp/) |
+| Free space in the mailbox | `offload`, `dedup` | [Offloading](https://mailcellar.github.io/mailcellar/reference/offload/), [Duplicates](https://mailcellar.github.io/mailcellar/reference/dedup/) |
+| Put mail back, or copy it out | `restore`, `export` | [Restoring](https://mailcellar.github.io/mailcellar/reference/restore/), [Exporting](https://mailcellar.github.io/mailcellar/reference/export/) |
+| Keep mail, or delete it from the backup | `hold`, `forget` | [Holds](https://mailcellar.github.io/mailcellar/reference/hold/), [Forgetting](https://mailcellar.github.io/mailcellar/reference/forget/) |
+
+Each command takes `--help`. The [command reference](https://mailcellar.github.io/mailcellar/reference/) has
+every option, how accounts are chosen, and what goes to stdout and
+stderr; `search --format json` and `show --format json` are for scripts.
+How it fits together: [How it works](https://mailcellar.github.io/mailcellar/architecture/).
 
 ## Documentation
 
@@ -241,22 +235,10 @@ The [documentation site](https://mailcellar.github.io/mailcellar/) has the guide
 - [FAQ](https://mailcellar.github.io/mailcellar/guide/faq/): why not Takeout, how it compares with other
   tools, what is ever deleted, the Mac app of the same name.
 
-**Command reference**, every command and option:
-
-- [Backups](https://mailcellar.github.io/mailcellar/reference/backup/): `backup`, `count`, `meta`, `verify`
-- [Configuration](https://mailcellar.github.io/mailcellar/reference/configuration/): the config folder, `accounts.toml`, `settings.toml`; `setup`, `auth`, `schedule`, `config`
-- [What changes your mailbox](https://mailcellar.github.io/mailcellar/reference/what-changes-gmail/): the commands that write to Gmail, or to an IMAP server
-- [Removing duplicates](https://mailcellar.github.io/mailcellar/reference/dedup/): `dedup`
-- [Offloading old mail](https://mailcellar.github.io/mailcellar/reference/offload/): `offload`, and the rule keys
-- [Forgetting mail](https://mailcellar.github.io/mailcellar/reference/forget/): `forget`, and retention
-- [Restoring mail](https://mailcellar.github.io/mailcellar/reference/restore/): `restore`
-- [Exporting mail](https://mailcellar.github.io/mailcellar/reference/export/): `export`
-- [Searching mail](https://mailcellar.github.io/mailcellar/reference/search/): `search`, `show`
-- [Serving the backups to an AI client](https://mailcellar.github.io/mailcellar/reference/mcp/): `mcp`
-- [Legal holds](https://mailcellar.github.io/mailcellar/reference/hold/): `hold`
-- [Reports](https://mailcellar.github.io/mailcellar/reference/report/): `report`
-- [What stays stable](https://mailcellar.github.io/mailcellar/reference/stability/): what 1.0
-  promises not to break, and how old names are retired
+**Command reference**: every command and option, by page, in the
+[reference](https://mailcellar.github.io/mailcellar/reference/), with
+[what changes your mailbox](https://mailcellar.github.io/mailcellar/reference/what-changes-gmail/) and
+[what stays stable](https://mailcellar.github.io/mailcellar/reference/stability/) before 1.0.
 
 ## Development
 

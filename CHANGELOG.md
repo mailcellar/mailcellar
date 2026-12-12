@@ -16,6 +16,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 ### Changed
 - The FAQ has a page of its own, apart from Troubleshooting
   ([FAQ](docs/guide/faq.md)).
+- The README puts the quick start before the commands, groups them by task,
+  and says what `mcp` offers.
 
 ### Fixed
 - `forget --undo` puts back each message's thread, date, size and labels,
