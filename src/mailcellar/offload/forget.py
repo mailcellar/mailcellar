@@ -13,16 +13,18 @@ one irreversible thing mailcellar does, so:
       the backup needs --force. Recorded with batch "" and rule DELETED.
   … --yes
       Moves their files to <data root>/_forgotten/<email>/<run>/ (with a
-      manifest for --undo), deletes their rows from msg-db.sqlite and
-      meta.sqlite, takes them out of the search index and the dedup
-      catalogue, blanks their sender and subject in the offload and dedup
-      plans, logs and batch manifests, deletes the review pages, and
-      records them in meta.sqlite's forgotten table (ID, batch, rule, date,
-      size: no sender, subject or content).
+      manifest, and their mailbox details from meta.sqlite, for --undo),
+      deletes their rows from msg-db.sqlite and meta.sqlite, takes them
+      out of the search index and the dedup catalogue, blanks their sender
+      and subject in the offload and dedup plans, logs and batch manifests,
+      deletes the review pages, and records them in meta.sqlite's
+      forgotten table (ID, batch, rule, date, size: no sender, subject or
+      content).
   --empty
       Deletes runs held longer than HOLD_DAYS, for good.
   --undo RUN
-      Puts a held run back; `mailcellar meta` then re-parses it.
+      Puts a held run back, with the mailbox details (thread, date, size,
+      labels) forget kept: the mailbox may no longer have them to give.
   --due
       Retention (#72): instead of a batch or rule, what each offload rule's
       forget_after makes due, mail it offloaded that is older than that
@@ -46,6 +48,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from mailcellar.backup import chain, gyb, sidecar
+from mailcellar.message import parse_eml
 from mailcellar.paths import data_root
 
 logger = logging.getLogger(__name__)
@@ -54,6 +57,8 @@ _warned: set[Path] = set()  # rules files already warned about in this run
 HOLD_DAYS = 30  # like Gmail's Trash
 FORGOTTEN_DIR = "_forgotten"  # <data root>/_forgotten/<email>/<run>/
 MANIFEST = "forgotten.csv"
+# Beside the manifest: each message's mailbox details from meta.sqlite, for undo.
+DETAILS = "meta-details.json"
 RUN_FORMAT = "%Y-%m-%d-%H%M%S"
 DELETED = "(deleted)"  # forgotten.rule for mail deleted in its mailbox, never offloaded
 MAX_DELETED_SHARE = 0.10  # --deleted stops without --force if more of the backup would go
@@ -567,6 +572,8 @@ def forget(
     moved = {m["id"] for m in manifest}
     mcon = sidecar.open_meta(folder)
     try:
+        if moved:  # prune makes the run's folder only when it moves something
+            write_details(runs_dir(account) / run, mailbox_details(mcon, sorted(moved)))
         mcon.executemany(
             """INSERT OR REPLACE INTO forgotten
                (gmail_id, batch, rule, internal_date, size_estimate, run, forgotten_ms)
@@ -582,6 +589,132 @@ def forget(
     finally:
         mcon.close()
     return len(moved)
+
+
+def mailbox_details(mcon: sqlite3.Connection, gmail_ids: list[str]) -> dict[str, dict]:
+    """
+    Gmail ID → the details meta.sqlite has from the mailbox, which parsing
+    the file can't give back: thread, date, size and labels. Read-only.
+    """
+    out = {}
+    for gid in gmail_ids:
+        row = mcon.execute(
+            "SELECT thread_id, internal_date, size_estimate FROM messages WHERE gmail_id = ?",
+            (gid,),
+        ).fetchone()
+        if row is None:
+            continue
+        labels = mcon.execute(
+            "SELECT label_id FROM message_labels WHERE gmail_id = ? ORDER BY label_id", (gid,)
+        )
+        out[gid] = {
+            "thread_id": row[0],
+            "internal_date": row[1],
+            "size_estimate": row[2],
+            "labels": [label for (label,) in labels],
+        }
+    return out
+
+
+def write_details(run_dir: Path, details: dict[str, dict]) -> None:
+    """Write a run's DETAILS, atomically, so undo never reads half of it."""
+    part = run_dir / f".{DETAILS}.part"
+    with part.open("w", encoding="utf-8") as fh:
+        fh.write(json.dumps(details, sort_keys=True))
+        fh.flush()
+        os.fsync(fh.fileno())  # on disk before forget deletes the rows it copies
+    os.replace(part, run_dir / DETAILS)
+
+
+def read_details(run_dir: Path) -> dict[str, dict]:
+    """
+    A run's DETAILS; {} for a run made before forget kept them, or one whose
+    file can't be read (undo then leaves the rows to `mailcellar meta`).
+    """
+    path = run_dir / DETAILS
+    if not path.is_file():
+        return {}
+    try:
+        details = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning(f"Cannot read {path}: {exc}; 'mailcellar meta' re-parses the messages")
+        return {}
+    return details if isinstance(details, dict) else {}
+
+
+DETAIL_KEYS = ("thread_id", "internal_date", "size_estimate", "labels")
+
+
+@dataclass(frozen=True)
+class Undone:
+    """What undo put back: messages, their meta.sqlite rows, and files the run never held."""
+
+    messages: int
+    rows: int  # meta.sqlite rows back: restored, or still there from an interrupted forget
+    no_file: int  # missing when forget ran: nothing to parse, for undo or `mailcellar meta`
+
+
+def restorable(
+    home: list[str], details: Mapping[str, dict], paths: Mapping[str, str], in_meta: Collection[str]
+) -> list[tuple[str, str, dict]]:
+    """
+    (Gmail ID, path in the backup, details) for each message of the run the
+    backup holds whose details forget kept, whole, and that meta.sqlite
+    doesn't hold again. Pure.
+    """
+    return [
+        (gid, paths[gid], details[gid])
+        for gid in home
+        if gid in paths
+        and gid not in in_meta
+        and isinstance(details.get(gid), dict)
+        and all(k in details[gid] for k in DETAIL_KEYS)
+        and isinstance(details[gid]["labels"], list)
+    ]
+
+
+def restore_details(folder: Path, home: list[str], src: Path) -> Undone:
+    """
+    Put back the meta.sqlite rows of the run's messages the backup holds
+    (`home`): the kept mailbox details and the file parsed again. Safe to
+    repeat: a row meta.sqlite holds is left as it is. A file that can't be
+    parsed is left for `mailcellar meta`.
+    """
+    details = read_details(src)
+    with (src / MANIFEST).open(newline="", encoding="utf-8") as fh:
+        paths = {row["id"]: row["path"] for row in csv.DictReader(fh)}
+    mcon = sidecar.open_meta(folder)
+    try:
+        in_meta = {
+            gid
+            for gid in home
+            if mcon.execute("SELECT 1 FROM messages WHERE gmail_id = ?", (gid,)).fetchone()
+        }
+        restored, no_file = 0, 0
+        for gid, rel, d in restorable(home, details, paths, in_meta):
+            if not (folder / rel).is_file():
+                logger.warning(f"{gid}: its file was missing when forget ran; nothing to parse")
+                no_file += 1
+                continue
+            try:
+                fields = parse_eml(folder / rel)
+            except Exception as exc:
+                logger.warning(f"Cannot parse {folder / rel}: {exc}; 'mailcellar meta' will")
+                continue
+            sidecar.upsert_message(
+                mcon,
+                gid,
+                thread_id=d["thread_id"],
+                internal_date=d["internal_date"],
+                size_estimate=d["size_estimate"],
+                fields=fields,
+                label_ids=d["labels"],
+            )
+            restored += 1
+        mcon.commit()
+    finally:
+        mcon.close()
+    return Undone(len(home), restored + len(in_meta), no_file)
 
 
 def scrub_indexes(account: str, gmail_ids: list[str]) -> dict[str, int]:
@@ -690,27 +823,35 @@ def returning(folder: Path, src: Path) -> list[tuple[str, str]]:
     ]
 
 
-def undo(folder: Path, account: str, run: str) -> int:
+def undo(folder: Path, account: str, run: str) -> Undone:
     """
     Put a held run back into the backup and stop counting it as forgotten.
-    Its meta.sqlite rows, search entries and catalogue rows come back with
-    `mailcellar meta`, the next backup or search, and `dedup index`.
-    Returns how many.
+    Its meta.sqlite rows come back with the mailbox details forget kept
+    (restore_details); search entries and catalogue rows come back with the
+    next search and `dedup index`. A run made before forget kept details
+    needs `mailcellar meta` for its rows. The steps after unprune go by what
+    the backup holds, not by what this call moved, so an undo stopped
+    part-way finishes when run again.
     """
     src = runs_dir(account) / run
     chain.append(folder, account, "undo", returning(folder, src))
     con = gyb.open_backup(folder, account)
     try:
-        back = gyb.unprune(con, folder, src, MANIFEST)
+        gyb.unprune(con, folder, src, MANIFEST)
     finally:
         con.close()
+    with (src / MANIFEST).open(newline="", encoding="utf-8") as fh:
+        ids = [row["id"] for row in csv.DictReader(fh)]
+    indexed = chain.index_paths(folder)
+    home = [gid for gid in ids if gid in indexed]
+    done = restore_details(folder, home, src)
     mcon = sidecar.open_meta(folder)
     try:
         mcon.executemany(
-            "DELETE FROM forgotten WHERE gmail_id = ? AND run = ?", ((g, run) for g in back)
+            "DELETE FROM forgotten WHERE gmail_id = ? AND run = ?", ((g, run) for g in home)
         )
         mcon.commit()
     finally:
         mcon.close()
     shutil.rmtree(src)
-    return len(back)
+    return done

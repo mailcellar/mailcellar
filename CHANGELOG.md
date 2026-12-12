@@ -9,6 +9,10 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 ## Unreleased
 
 ### Fixed
+- `forget --undo` puts back each message's thread, date, size and labels,
+  which `forget` now keeps with the held run. Before, mail the mailbox had
+  already deleted came back without them, so `report storage` counted its
+  size as nothing ([reference](docs/reference/forget.md)).
 - The upgrade instructions say what to run when uv finds nothing to
   upgrade just after a release
   ([guide](docs/guide/scheduling.md#after-upgrading)).

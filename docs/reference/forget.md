@@ -23,9 +23,13 @@ mailcellar forget --empty --yes                      # delete runs held 30 days
   of the selection is listed with the reason and left alone: messages still
   in its Trash, ones it has again, and ones it couldn't be asked about.
 - **Held 30 days.** The files move to `<data root>/_forgotten/<email>/<run>/`,
-  with a manifest that `--undo RUN` uses to put them back; `mailcellar meta`
-  then re-parses them. `--empty` deletes runs held 30 days or more, for
-  good, after you type the count. `report health` lists the held runs and
+  with a manifest and each message's thread, date, size and labels from
+  `meta.sqlite`. `--undo RUN` uses them to put the messages back as they
+  were, since the mailbox no longer has those details to give. A run made
+  by an earlier version kept no details: after its undo, `mailcellar meta`
+  re-parses the files, without them. An undo stopped part-way finishes when
+  run again. `--empty` deletes runs held 30 days or more, for good, after
+  you type the count. `report health` lists the held runs and
   which are due, and `forget` says so when any are.
 - **Nothing else keeps them.** Their rows leave `msg-db.sqlite` and
   `meta.sqlite` (attachment names included), the search index and the

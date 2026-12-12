@@ -173,6 +173,7 @@ mailcellar` and `python -m mailcellar` both work.
     meta.sqlite              sidecar (schema v14), with legal holds
     chain.jsonl              the hash chain: a link per change to the backup
   _forgotten/<email>/<run>/     messages forget deleted, held 30 days, + forgotten.csv
+                                and meta-details.json (their mailbox details, for undo)
   logs/
     backup.log               output of the scheduled backup (schedule install); not rotated
   offload/

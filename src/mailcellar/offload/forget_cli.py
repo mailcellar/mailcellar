@@ -378,6 +378,22 @@ def forget_empty(folders: list[Path], yes: bool) -> None:
         print(f"{account}: deleted {n:,} forgotten messages for good.")
 
 
+def undo_summary(undone: forget.Undone, account: str, run: str) -> str:
+    """What forget --undo says it did. Pure."""
+    n, rows, no_file = undone.messages, undone.rows, undone.no_file
+    rest = n - rows - no_file
+    said = f"put {n:,} messages back from run {run}"
+    if rows == n:
+        said += ", and their rows in meta.sqlite too."
+    else:
+        said += f", and {rows:,} of their rows in meta.sqlite."
+        if rest:
+            said += f" Run 'mailcellar meta {account}' to re-parse the other {rest:,}."
+        if no_file:
+            said += f" {no_file:,} had no file when forget ran, so nothing to parse."
+    return said + " The next search and 'dedup index' take them in again."
+
+
 def forget_undo(folders: list[Path], run: str) -> None:
     """forget --undo RUN: put a held run back."""
     done = False
@@ -385,12 +401,9 @@ def forget_undo(folders: list[Path], run: str) -> None:
         account = backup_account(folder)
         if run not in forget.held_runs(account):
             continue
-        n = forget.undo(folder, account, run)
+        undone = forget.undo(folder, account, run)
         done = True
-        print(
-            f"{account}: put {n:,} messages back from run {run}. Run 'mailcellar meta {account}' "
-            "to re-parse them; the next search and 'dedup index' take them in again."
-        )
+        print(f"{account}: {undo_summary(undone, account, run)}")
     if not done:
         sys.exit(f"error: no held forget run {run!r} (emptied, undone, or never made)")
 

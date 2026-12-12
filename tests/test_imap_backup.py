@@ -468,3 +468,40 @@ def test_forget_deleted_forgets_nothing_from_a_server_that_lists_nothing(server,
     assert "the server listed no messages at all; nothing is forgotten" in said
     assert "Gmail" not in said
     assert len(rows("SELECT message_num FROM messages")) == 3  # nothing left the backup
+
+
+def test_undo_of_a_forget_puts_back_what_the_server_no_longer_has(server, monkeypatch, capsys):
+    from mailcellar.offload import forget, forget_cli
+
+    monkeypatch.setattr(forget_cli, "second_copy_report", lambda d, ms: [])  # no tmutil
+    assert cli.main(["backup", "home"]) == 0
+    folder = backup_folder(ADDRESS)
+    con = sqlite3.connect(folder / "meta.sqlite")
+    (gid,) = con.execute("SELECT gmail_id FROM messages WHERE message_id = 'c@x'").fetchone()
+    con.close()
+
+    def details():
+        con = sqlite3.connect(folder / "meta.sqlite")
+        try:
+            row = con.execute(
+                "SELECT thread_id, internal_date, size_estimate FROM messages WHERE gmail_id = ?",
+                (gid,),
+            ).fetchone()
+            got = con.execute("SELECT label_id FROM message_labels WHERE gmail_id = ?", (gid,))
+            return row, sorted(label for (label,) in got)
+        finally:
+            con.close()
+
+    before = details()
+    assert before[0] is not None and before[0][2] and before[1]
+    del server.folders["Sent"]["uids"][1]  # c@x deleted for good
+    assert cli.main(["backup", "home"]) == 0
+    monkeypatch.setattr("builtins.input", lambda prompt: "1")
+    assert cli.main(["forget", "home", "--deleted", "--force", "--yes"]) == 0
+    assert details() == (None, [])
+    (run_dir,) = forget.runs_dir(ADDRESS).iterdir()
+    capsys.readouterr()
+    assert cli.main(["forget", "--undo", run_dir.name]) == 0
+    assert "and their rows in meta.sqlite too" in capsys.readouterr().out
+    assert cli.main(["meta", "home"]) == 0  # asks the server, which no longer has c@x
+    assert details() == before
