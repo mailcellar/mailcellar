@@ -85,6 +85,19 @@ Log:   <data root>/logs/backup.log
   `token_warn_days` past consent;
 - an agent that is installed but not loaded.
 
+## After upgrading
+
+Upgrading mailcellar (`uv tool upgrade mailcellar` or `pipx upgrade
+mailcellar`) needs no change to the schedule. The agent runs the
+`mailcellar` that `install` found on your PATH, and an upgrade replaces the
+program at that same path, so the next scheduled backup runs the new
+version. A new version migrates the backup's databases itself the first
+time it opens them ([What stays stable](../reference/stability.md)).
+
+Run `schedule install` again only if that path changes: when you move
+between uv, pipx and a clone, for instance. `schedule install --print` shows
+the path the agent would run.
+
 ## Removing it
 
 `schedule remove` unloads the agent and deletes its file. The log is kept.

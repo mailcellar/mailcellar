@@ -14,9 +14,9 @@ import argparse
 import logging
 import sys
 import time
-from importlib import metadata
 from pathlib import Path
 
+import mailcellar
 from mailcellar.mcp import protocol, tools
 from mailcellar.paths import data_root
 from mailcellar.show.view import JSON_MAX_CHARS
@@ -24,16 +24,9 @@ from mailcellar.show.view import JSON_MAX_CHARS
 logger = logging.getLogger(__name__)
 
 
-def _version() -> str:
-    try:
-        return metadata.version("mailcellar")
-    except metadata.PackageNotFoundError:
-        return "unknown"
-
-
 def serve(served: tools.Served, lines, write) -> None:
     """Answer the client's lines until stdin closes: protocol decides, tools read."""
-    version = _version()
+    version = mailcellar.version()
     session = protocol.Session()
     for raw in lines:
         line = raw.decode("utf-8", "replace").strip() if isinstance(raw, bytes) else raw.strip()

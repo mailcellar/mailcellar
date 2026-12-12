@@ -139,7 +139,9 @@ You need [uv](https://docs.astral.sh/uv/) (it provides Python 3.14).
    uv tool install mailcellar    # from PyPI; puts the mailcellar command on your PATH
    ```
    `pipx install mailcellar` works too, with Python 3.14. To run it from a
-   clone instead, see [Development](#development).
+   clone instead, see [Development](#development). Upgrade later with
+   `uv tool upgrade mailcellar` (or `pipx upgrade mailcellar`);
+   `mailcellar --version` shows which version you have.
 2. **Add an account**, one of these two ways.
 
    **Gmail or Google Workspace, through the Gmail API.** Create an OAuth client in the
