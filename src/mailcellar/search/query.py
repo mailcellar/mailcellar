@@ -20,6 +20,7 @@ import logging
 import re
 import sqlite3
 import unicodedata
+from collections import deque
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -131,8 +132,9 @@ def fts_query(query: str) -> str:
 
 def fold(word: str) -> str:
     """A word as the index's tokenizer (unicode61 remove_diacritics 2) compares it."""
-    decomposed = unicodedata.normalize("NFKD", word)
-    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+    decomposed = unicodedata.normalize("NFD", word)  # not NFKD: ﬁ and ² stay as they are
+    lowered = "".join(c for c in decomposed if not unicodedata.combining(c)).lower()  # ß stays
+    return lowered.replace("ς", "σ")  # unicode61 folds a final sigma
 
 
 def tokens(text: str) -> list[tuple[str, int, int]]:
@@ -192,20 +194,28 @@ def snippet(text: str, query: Query, width: int = SNIPPET_WIDTH) -> str:
     hits.sort()
     best, best_count = (hits[0][0], hits[0][1]), 0
     counts: dict[int, int] = {}
+    furthest: deque[int] = deque()  # of hits lo..i, those ending after all later ones
     lo = 0
-    for _start, end, term in hits:  # the window ends with this hit; drop those it can't hold
+    for i, (_start, end, term) in enumerate(hits):  # windows of hits lo..i
         counts[term] = counts.get(term, 0) + 1
-        while end - hits[lo][0] > width:
+        while furthest and hits[furthest[-1]][1] <= end:
+            furthest.pop()
+        furthest.append(i)
+        # drop the earliest hits until the window fits; a hit wider than width stands alone
+        while lo < i and hits[furthest[0]][1] - hits[lo][0] > width:
             counts[hits[lo][2]] -= 1
             if not counts[hits[lo][2]]:
                 del counts[hits[lo][2]]
             lo += 1
+            if furthest[0] < lo:
+                furthest.popleft()
         if len(counts) > best_count:
-            best, best_count = (hits[lo][0], end), len(counts)
+            best, best_count = (hits[lo][0], hits[furthest[0]][1]), len(counts)
     first, last = best
     lead = max(0, (width - (last - first)) // 3)  # some text before the first word found
     start = max(0, min(first - lead, len(text) - width))
-    return _cut(text, start, min(len(text), start + width), best)
+    end = min(len(text), start + width)
+    return _cut(text, start, end, (first, last if last <= end else first))
 
 
 @dataclass(frozen=True)
