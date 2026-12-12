@@ -261,7 +261,8 @@ def test_undo_puts_a_held_run_back(env, monkeypatch, capsys):
     run("--batch", BATCH, "--yes", typed="2", monkeypatch=monkeypatch)
     (run_dir,) = (data_root() / forget.FORGOTTEN_DIR / A).iterdir()
     run("--undo", run_dir.name)
-    assert "put 2 messages back" in capsys.readouterr().out
+    assert "put 2 messages back from run" in (out := capsys.readouterr().out)
+    assert "and their rows in meta.sqlite too" in out
     assert not run_dir.exists()
     assert {"p0", "p1"} <= {bm.gmail_id for bm in gyb.iter_backup(folder)}
     con = sqlite3.connect(folder / "meta.sqlite")
@@ -271,6 +272,144 @@ def test_undo_puts_a_held_run_back(env, monkeypatch, capsys):
     assert {c.source_id for c in restore_candidates(folder, ids={"p0"})} == {"p0"}
     with pytest.raises(SystemExit, match="no held forget run"):
         run("--undo", run_dir.name)
+
+
+def meta_details(folder, gids):
+    """meta.sqlite's Gmail details for each message: thread, date, size, labels."""
+    con = sqlite3.connect(folder / "meta.sqlite")
+    try:
+        return {
+            gid: (
+                con.execute(
+                    "SELECT thread_id, internal_date, size_estimate FROM messages "
+                    "WHERE gmail_id = ?",
+                    (gid,),
+                ).fetchone(),
+                sorted(
+                    label
+                    for (label,) in con.execute(
+                        "SELECT label_id FROM message_labels WHERE gmail_id = ?", (gid,)
+                    )
+                ),
+            )
+            for gid in gids
+        }
+    finally:
+        con.close()
+
+
+def test_undo_brings_back_details_gmail_can_no_longer_give(env, monkeypatch):
+    folder, gmail = env
+    before = meta_details(folder, ["p0", "p1"])
+    assert all(row is not None and row[2] for row, _labels in before.values())
+    run("--batch", BATCH, "--yes", typed="2", monkeypatch=monkeypatch)
+    (run_dir,) = (data_root() / forget.FORGOTTEN_DIR / A).iterdir()
+    run("--undo", run_dir.name)
+    commands.backfill(gmail, A, folder)  # `mailcellar meta`, with p0 and p1 gone from Gmail
+    assert meta_details(folder, ["p0", "p1"]) == before
+
+
+def test_undo_of_a_run_without_details_leaves_the_rows_to_meta(env, monkeypatch, capsys):
+    folder, _gmail = env
+    run("--batch", BATCH, "--yes", typed="2", monkeypatch=monkeypatch)
+    (run_dir,) = (data_root() / forget.FORGOTTEN_DIR / A).iterdir()
+    (run_dir / forget.DETAILS).unlink()  # a run an earlier version made
+    capsys.readouterr()
+    run("--undo", run_dir.name)
+    out = capsys.readouterr().out
+    assert "0 of their rows in meta.sqlite" in out and f"'mailcellar meta {A}'" in out
+    assert meta_details(folder, ["p0"]) == {"p0": (None, [])}
+    commands.backfill(None, A, folder)
+    assert {c.source_id for c in restore_candidates(folder, ids={"p0"})} == {"p0"}
+
+
+def test_undo_with_unreadable_details_still_puts_the_run_back(env, monkeypatch, capsys):
+    folder, _gmail = env
+    run("--batch", BATCH, "--yes", typed="2", monkeypatch=monkeypatch)
+    (run_dir,) = (data_root() / forget.FORGOTTEN_DIR / A).iterdir()
+    (run_dir / forget.DETAILS).write_text("{not json")
+    capsys.readouterr()
+    run("--undo", run_dir.name)
+    assert "0 of their rows in meta.sqlite" in capsys.readouterr().out
+    assert not run_dir.exists()
+    assert {"p0", "p1"} <= {bm.gmail_id for bm in gyb.iter_backup(folder)}
+
+
+def kept(size):
+    return {"thread_id": "t", "internal_date": 1, "size_estimate": size, "labels": ["INBOX"]}
+
+
+def test_restorable_skips_what_meta_holds_or_forget_kept_nothing_whole_for():
+    details = {"a": kept(1), "b": kept(2), "c": kept(3), "e": {"size_estimate": 5}, "f": "x"}
+    paths = {g: f"1/{g}.eml" for g in "abdef"}
+    assert forget.restorable(list("abcdef"), details, paths, in_meta={"b"}) == [
+        ("a", "1/a.eml", kept(1))
+    ]
+
+
+def test_undo_summary_says_what_meta_can_still_do():
+    def said(rows, no_file):
+        return forget_cli.undo_summary(forget.Undone(5, rows, no_file), A, "r")
+
+    assert "their rows in meta.sqlite too" in said(5, 0)
+    assert "Run 'mailcellar meta a@x.com' to re-parse the other 2" in said(3, 0)
+    out = said(3, 2)
+    assert "2 had no file when forget ran" in out and "mailcellar meta" not in out
+
+
+def meta_rows(folder, gids):
+    """Every meta.sqlite row of the messages, children included."""
+    con = sqlite3.connect(folder / "meta.sqlite")
+    try:
+        marks = ",".join("?" * len(gids))
+        return {
+            table: sorted(con.execute(f"SELECT * FROM {table} WHERE gmail_id IN ({marks})", gids))
+            for table in ("messages", "message_labels", "recipients", "attachments")
+        }
+    finally:
+        con.close()
+
+
+def test_forget_then_undo_leaves_meta_as_it_was(env, monkeypatch):
+    folder, _gmail = env
+    before = meta_rows(folder, ["p0", "p1"])
+    run("--batch", BATCH, "--yes", typed="2", monkeypatch=monkeypatch)
+    (run_dir,) = (data_root() / forget.FORGOTTEN_DIR / A).iterdir()
+    held = (run_dir / forget.DETAILS).read_bytes()
+    assert b"t-p0" in held and not any(marker(g) in held.lower() for g in ("p0", "p1"))
+    run("--undo", run_dir.name)
+    assert meta_rows(folder, ["p0", "p1"]) == before
+
+
+def test_an_undo_stopped_part_way_finishes_when_run_again(env, monkeypatch, capsys):
+    folder, _gmail = env
+    before = meta_details(folder, ["p0", "p1"])
+    run("--batch", BATCH, "--yes", typed="2", monkeypatch=monkeypatch)
+    (run_dir,) = (data_root() / forget.FORGOTTEN_DIR / A).iterdir()
+    real = forget.restore_details
+
+    def stopped(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(forget, "restore_details", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        run("--undo", run_dir.name)
+    assert {"p0", "p1"} <= {bm.gmail_id for bm in gyb.iter_backup(folder)}  # files back
+    monkeypatch.setattr(forget, "restore_details", real)
+    capsys.readouterr()
+    run("--undo", run_dir.name)
+    assert "put 2 messages back" in capsys.readouterr().out
+    assert meta_details(folder, ["p0", "p1"]) == before
+    con = sqlite3.connect(folder / "meta.sqlite")
+    assert con.execute("SELECT count(*) FROM forgotten").fetchone() == (0,)
+    con.close()
+
+
+def test_forget_of_nothing_the_backup_holds_moves_nothing(env):
+    folder, _gmail = env
+    stray = Offloaded("zz-not-backed-up", BATCH, "notices", 1, 0, 10)
+    assert forget.forget(folder, A, [stray], "2026-12-01-000000", 1) == 0
+    assert not (forget.runs_dir(A) / "2026-12-01-000000").exists()
 
 
 def test_empty_deletes_runs_after_the_hold_for_good(env, monkeypatch, capsys):
@@ -869,3 +1008,15 @@ def test_providers_come_from_each_backup_or_are_unknown(tmp_path):
         "a": "gmail",  # no sidecar: a Gmail backup, as sidecar.provider has it
         "b": "",
     }
+
+
+def test_undo_says_when_a_file_was_missing_and_meta_cant_help(env, monkeypatch, capsys):
+    run("--batch", BATCH, "--yes", typed="2", monkeypatch=monkeypatch)
+    (run_dir,) = (data_root() / forget.FORGOTTEN_DIR / A).iterdir()
+    (held,) = [p for p in run_dir.rglob("p0.eml")]
+    held.unlink()  # as if the file was missing when forget ran
+    capsys.readouterr()
+    run("--undo", run_dir.name)
+    out = capsys.readouterr().out
+    assert "1 of their rows in meta.sqlite" in out and "1 had no file when forget ran" in out
+    assert "mailcellar meta" not in out
