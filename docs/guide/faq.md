@@ -22,8 +22,8 @@ A Takeout file can still be loaded into an account with `restore`
 Other tools back up, sync or archive mail. mailcellar backs up, frees
 space by rules you review, and keeps the way back; each tool below covers
 part of that or a different job, and several run alongside it. As each
-describes itself, in its README or on its site, in October 2026, and Google's
-MCP server in December 2026:
+describes itself, in its README or on its site, in October 2026, and the MCP
+servers in December 2026:
 
 - **[Got Your Back](https://github.com/GAM-team/got-your-back) (gyb)**
   backs up Gmail over the Gmail API and restores it, also into a Google
@@ -71,6 +71,12 @@ MCP server in December 2026:
   [`mailcellar mcp`](../reference/mcp.md) serves the backup instead,
   offloaded mail included, from your computer, and can't change anything;
   what the client reads still goes to the model it uses.
+- **A Gmail MCP server you run yourself**, such as
+  [gmail-mcp](https://github.com/tcrossland/gmail-mcp), also lets an AI
+  client read live Gmail, with tokens you hold. What it may change or
+  send depends on the server and how you set it up. It too reaches only
+  what Gmail still holds. It suits drafting and acting on current mail;
+  `mailcellar mcp` suits what was offloaded, and the two run side by side.
 - **Google Takeout:** see [Why not Google
   Takeout?](#why-not-google-takeout) above.
 
