@@ -6,6 +6,22 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
+## Unreleased
+
+### Added
+- `search --sort relevance` puts the best matches first, a word in the
+  subject or sender counting most ([reference](docs/reference/search.md)).
+- The MCP `search` tool takes `offset`, to page past the first results.
+
+### Changed
+- The MCP `search` tool puts the best matches first by default;
+  `sort: date` gives the newest first, as before
+  ([reference](docs/reference/mcp.md)).
+
+### Fixed
+- The guide to finding mail covers IMAP mailboxes too, rather than
+  speaking only of Gmail.
+
 ## 0.31.0 (2026-12-12)
 
 **Upgrading from 0.30.0:** no database's schema changes.
