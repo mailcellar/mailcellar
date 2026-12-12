@@ -1,14 +1,14 @@
 ---
-description: "Search every email backup, including mail no longer in Gmail, and see where the storage goes and what to offload first. Read-only, with no Gmail access needed."
+description: "Search every email backup, including mail no longer in the mailbox, and see where the storage goes and what to offload first. Read-only, with no access to the mailbox needed."
 ---
 
 # Finding mail, and deciding what to offload
 
 Two read-only commands help you work with what is in the backups. `search`
-finds a message, including mail you have offloaded, which Gmail's own search
-no longer sees. `report` shows where the space goes and what to offload
-first. Neither needs Gmail access or changes anything. Every option is in
-the reference: [search](../reference/search.md) and
+finds a message, including mail you have offloaded, which the mailbox's own
+search no longer sees. `report` shows where the space goes and what to
+offload first. Neither needs access to the mailboxes or changes anything.
+Every option is in the reference: [search](../reference/search.md) and
 [report](../reference/report.md).
 
 ## Finding a message
@@ -32,7 +32,7 @@ language is small:
 | `-newsletter` | leave out mail containing it (put `--` before a query that starts with one) |
 | `invo*` | words starting with `invo` |
 
-Narrow with `--offloaded` (only mail taken out of Gmail), `--rule`, `--batch`,
+Narrow with `--offloaded` (only mail taken out of its mailbox), `--rule`, `--batch`,
 `--after` and `--before`. A date is `YYYY-MM-DD` or a time ago (`90d`, `3w`, `6m`, `2y`).
 Results are newest first, at most 50 (`--limit`), each with its date,
 sender, subject and `.eml` file; `--sort relevance` puts the best matches
@@ -41,7 +41,7 @@ first. The exit status is 1 when nothing matches.
 ### From a result to the message
 
 - **Read it.** The `.eml` file opens in any mail client.
-- **Get it back into Gmail.** For offloaded mail the result prints the
+- **Put it back in the mailbox.** For offloaded mail the result prints the
   `mailcellar restore ACCOUNT --id …` command that does it. See
   [Restoring mail](restore.md).
 - **Send it on.** [Exporting mail](exporting.md) copies a selection out as an
@@ -64,8 +64,8 @@ mailcellar search "invoice 2024" --format tsv \
 ```
 
 `--with-nth 1,2,3` shows the date, sender and subject, `--preview` shows the
-message, and `-m` lets you choose several with Tab. Mail Gmail still has is
-left alone, so the dry run says what is missing from Gmail. `export
+message, and `-m` lets you choose several with Tab. Mail the mailbox still
+has is left alone, so the dry run says what is missing from it. `export
 "$account" --id "$id" --to …` in the loop copies them out instead. skim,
 gum, peco and fzy read the same lines. `--format json` prints one JSON object per line, for
 `jq` and scripts.
@@ -89,13 +89,15 @@ holds.
 mailcellar report storage
 ```
 
-`storage` shows what takes up space, by year, label, sender, domain and
-attachment type, and lists **removal candidates**: large old mail that nothing protects. By
-default that means at least 5 MB, received over 5 years ago, and not sent,
-starred or labelled; `--min-size`, `--before` and `--include-labelled`
-change it. It also shows, for each offload batch, how much Gmail has freed
-once its Trash was emptied. The sizes are Gmail's per-message estimates, not
-the storage figure Gmail shows, which its API doesn't give.
+`storage` shows what takes up space, by year, label (a folder over IMAP),
+sender, domain and attachment type, and lists **removal candidates**: large
+old mail that nothing protects. By default that means at least 5 MB,
+received over 5 years ago, and not sent, starred (flagged, over IMAP) or
+labelled; `--min-size`, `--before` and `--include-labelled` change it. It also shows, for each offload batch, how
+much space its mailbox freed once its Trash was emptied. The sizes are per
+message: Gmail's estimates for an account backed up through the Gmail API,
+and each message's own size over IMAP. Neither is the storage figure the
+provider shows.
 
 Which report answers which question:
 
@@ -118,7 +120,8 @@ A few uses:
   rule using `label` would never select, and `correspondents` shows the
   people the `correspondents` protection would keep mail from.
 - **Checking in.** `health` after a schedule has been running for a while:
-  the last run of each account, gaps longer than Gmail's history window,
+  the last run of each account, gaps longer than Gmail's history window
+  (for an account backed up through the Gmail API),
   tokens that need signing in, and forget runs due to be emptied.
 
 Reports read only the local backups. Add `--csv DIR` to write every section,
