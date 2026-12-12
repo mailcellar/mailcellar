@@ -6,7 +6,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
-## Unreleased
+## 0.32.0 (2026-12-12)
+
+**Upgrading from 0.31.0:** no database's schema changes.
 
 ### Added
 - `search --sort relevance` puts the best matches first, a word in the
