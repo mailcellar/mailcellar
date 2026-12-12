@@ -2,9 +2,9 @@
 Command line for mailcellar mcp: a Model Context Protocol server over the
 backups, on stdio, for an AI client such as Claude Code or Claude Desktop
 to start. Its tools list the accounts, search the mail (offloaded mail
-included) and read one message or thread. It only reads: no tool changes, sends or
-deletes anything, it never updates the search index, and it reaches no
-mailbox and no token.
+included), read one message or thread, and give mailcellar's reports. It
+only reads: no tool changes, sends or deletes anything, it never updates
+the search index, and it reaches no mailbox and no token.
 
 stdout carries the protocol; diagnostics go to stderr, which the client
 keeps in its log.
@@ -57,9 +57,10 @@ def main(argv=None, prog: str | None = None) -> int:
     p = argparse.ArgumentParser(
         prog=prog or "mailcellar mcp",
         description="Serve the backups to an AI client over the Model Context Protocol (stdio): "
-        "tools to list the accounts, search the mail, offloaded mail included, and read one "
-        "message or thread. Read-only: it changes nothing, never updates the search index, "
-        "and reaches no mailbox and no token. The client starts it; it isn't run by hand.",
+        "tools to list the accounts, search the mail, offloaded mail included, read one "
+        "message or thread, and give the reports. Read-only: it changes nothing, never "
+        "updates the search index, and reaches no mailbox and no token. The client starts "
+        "it; it isn't run by hand.",
     )
     p.add_argument(
         "--data",

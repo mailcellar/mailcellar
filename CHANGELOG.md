@@ -21,6 +21,9 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - `show --thread` prints a message's whole conversation, and the MCP server
   has a `read_thread` tool; search's JSON results carry `thread_id`
   ([reference](docs/reference/search.md#reading-a-thread)).
+- The MCP server has a `report` tool, giving the correspondents, volume,
+  threads, labels, bulk and storage reports
+  ([reference](docs/reference/mcp.md#tools)).
 
 ### Changed
 - The MCP `search` tool puts the best matches first by default;
