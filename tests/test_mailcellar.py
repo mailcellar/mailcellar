@@ -47,6 +47,25 @@ def test_help_and_unknown_commands(capsys):
     assert "Did you mean 'backup'?" in capsys.readouterr().err
 
 
+def test_version_prints_the_installed_version(capsys):
+    from importlib import metadata
+
+    assert cli.main(["--version"]) == 0
+    assert capsys.readouterr().out == f"mailcellar {metadata.version('mailcellar')}\n"
+    assert cli.main(["-q", "--version"]) == 0  # -v and -q anywhere still apply
+    assert capsys.readouterr().out.startswith("mailcellar ")
+
+
+def test_version_is_unknown_when_not_installed(monkeypatch):
+    import mailcellar
+
+    def missing(_name):
+        raise mailcellar.metadata.PackageNotFoundError
+
+    monkeypatch.setattr(mailcellar.metadata, "version", missing)
+    assert mailcellar.version() == "unknown"
+
+
 def test_count_runs_every_account_by_default(setup, capsys):
     assert cli.main(["count"]) == 0
     out = capsys.readouterr().out

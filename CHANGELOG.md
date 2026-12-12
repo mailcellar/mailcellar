@@ -6,6 +6,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
+## Unreleased
+
+### Added
+- `mailcellar --version` shows the installed version.
+- The README and the scheduling guide say how to upgrade, and that the
+  scheduled backup needs no change afterwards
+  ([guide](docs/guide/scheduling.md#after-upgrading)).
+
 ## 0.30.0 (2026-12-11)
 
 **Upgrading from 0.29.0:** no database's schema changes.

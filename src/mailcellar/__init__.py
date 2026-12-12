@@ -14,3 +14,13 @@ mailcellar: Gmail backups kept as an archive. One command, `mailcellar`
 
 How it fits together: docs/architecture.md.
 """
+
+from importlib import metadata
+
+
+def version() -> str:
+    """The installed package's version, or "unknown" when run from source without installing."""
+    try:
+        return metadata.version("mailcellar")
+    except metadata.PackageNotFoundError:
+        return "unknown"
