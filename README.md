@@ -200,40 +200,24 @@ How it fits together: [How it works](https://mailcellar.github.io/mailcellar/arc
 
 The [documentation site](https://mailcellar.github.io/mailcellar/) has the guides and the reference.
 
-**Guides**, in the order you will want them:
+**Guides**, by stage:
 
-- [Backing up an IMAP account](https://mailcellar.github.io/mailcellar/guide/imap/): back up
-  any mailbox over IMAP, Gmail included with only an app password; offload,
-  dedup and restore there too, where the server can move mail safely.
-- [Setting up Google Cloud](https://mailcellar.github.io/mailcellar/guide/google-cloud/): for Gmail through the
-  Gmail API, the project and OAuth client mailcellar signs in with, and the
-  first consent screen.
-- [Workspace: backing up through a service account](https://mailcellar.github.io/mailcellar/guide/workspace-service-account/):
-  unattended, read-only backups of a domain's mailboxes without each person signing in.
-- [Migrating from gyb](https://mailcellar.github.io/mailcellar/guide/from-gyb/): continue an existing Got Your
-  Back backup.
-- [Backing up, and keeping the backup safe](https://mailcellar.github.io/mailcellar/guide/backing-up/): the
-  routine, a second copy of the data root and checking it, `forget --deleted`.
-- [Scheduled backups](https://mailcellar.github.io/mailcellar/guide/scheduling/): run backups unattended, and
-  what happens when a token needs signing in.
-- [Finding mail, and deciding what to offload](https://mailcellar.github.io/mailcellar/guide/finding-and-sizing/):
-  `search`, and which `report` answers what.
-- [Offloading old mail safely](https://mailcellar.github.io/mailcellar/guide/offloading/): a worked example,
-  from writing a rule to restoring.
-- [Removing duplicate mail](https://mailcellar.github.io/mailcellar/guide/dedup/): a worked example, from
-  matching to trashing.
-- [Restoring mail](https://mailcellar.github.io/mailcellar/guide/restore/): undo an offload, recover one
-  message, rebuild or copy an account, load a Takeout file.
-- [Exporting mail](https://mailcellar.github.io/mailcellar/guide/exporting/): copy mail out as an mbox, a zip or a
-  maildir, or just the attachments.
-- [Keeping mail on hold](https://mailcellar.github.io/mailcellar/guide/legal-holds/): keep mail for a dispute or an
-  audit, in the mailbox and the backup, and hand it over.
-- [Recovering when something goes wrong](https://mailcellar.github.io/mailcellar/guide/recovery/): an expired
-  token, a long gap, an interrupted run, a lost data root.
-- [Troubleshooting](https://mailcellar.github.io/mailcellar/guide/troubleshooting/): slow runs, `count`
-  results, chats, storage still full, weekly sign-ins.
-- [FAQ](https://mailcellar.github.io/mailcellar/guide/faq/): why not Takeout, how it compares with other
-  tools, what is ever deleted, the Mac app of the same name.
+- **Set up an account**, one of these:
+  [an IMAP mailbox](https://mailcellar.github.io/mailcellar/guide/imap/), Gmail included with an app password;
+  [Gmail through the API](https://mailcellar.github.io/mailcellar/guide/google-cloud/), with your own Google Cloud
+  project; [a Workspace domain](https://mailcellar.github.io/mailcellar/guide/workspace-service-account/), through a
+  service account; or [an existing gyb backup](https://mailcellar.github.io/mailcellar/guide/from-gyb/).
+- **Keep the backup:** [check it and keep a second copy](https://mailcellar.github.io/mailcellar/guide/backing-up/),
+  and [schedule it](https://mailcellar.github.io/mailcellar/guide/scheduling/).
+- **Free space:** [find mail and decide what to offload](https://mailcellar.github.io/mailcellar/guide/finding-and-sizing/),
+  [offload it safely](https://mailcellar.github.io/mailcellar/guide/offloading/), and
+  [remove duplicates](https://mailcellar.github.io/mailcellar/guide/dedup/).
+- **Get mail back or out:** [restore it](https://mailcellar.github.io/mailcellar/guide/restore/),
+  [export it](https://mailcellar.github.io/mailcellar/guide/exporting/), or [keep it on hold](https://mailcellar.github.io/mailcellar/guide/legal-holds/) for
+  a dispute or an audit.
+- **When something's wrong:** [recovering](https://mailcellar.github.io/mailcellar/guide/recovery/) from an expired
+  token, an interrupted run or a lost data root;
+  [troubleshooting](https://mailcellar.github.io/mailcellar/guide/troubleshooting/); and the [FAQ](https://mailcellar.github.io/mailcellar/guide/faq/).
 
 **Command reference**: every command and option, by page, in the
 [reference](https://mailcellar.github.io/mailcellar/reference/), with

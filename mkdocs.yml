@@ -46,21 +46,26 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Guides:
-      - Backing up an IMAP account: guide/imap.md
-      - Setting up Google Cloud: guide/google-cloud.md
-      - "Workspace: backing up through a service account": guide/workspace-service-account.md
-      - Migrating from gyb: guide/from-gyb.md
-      - Backing up, and keeping the backup safe: guide/backing-up.md
-      - Scheduled backups: guide/scheduling.md
-      - Finding mail, and deciding what to offload: guide/finding-and-sizing.md
-      - Offloading old mail safely: guide/offloading.md
-      - Removing duplicate mail: guide/dedup.md
-      - Restoring mail: guide/restore.md
-      - Exporting mail: guide/exporting.md
-      - Keeping mail on hold: guide/legal-holds.md
-      - Recovering when something goes wrong: guide/recovery.md
-      - Troubleshooting: guide/troubleshooting.md
-      - FAQ: guide/faq.md
+      - Set up an account:
+          - Backing up an IMAP account: guide/imap.md
+          - Setting up Google Cloud: guide/google-cloud.md
+          - "Workspace: backing up through a service account": guide/workspace-service-account.md
+          - Migrating from gyb: guide/from-gyb.md
+      - Keep the backup:
+          - Backing up, and keeping the backup safe: guide/backing-up.md
+          - Scheduled backups: guide/scheduling.md
+      - Free space:
+          - Finding mail, and deciding what to offload: guide/finding-and-sizing.md
+          - Offloading old mail safely: guide/offloading.md
+          - Removing duplicate mail: guide/dedup.md
+      - Get mail back or out:
+          - Restoring mail: guide/restore.md
+          - Exporting mail: guide/exporting.md
+          - Keeping mail on hold: guide/legal-holds.md
+      - When something's wrong:
+          - Recovering when something goes wrong: guide/recovery.md
+          - Troubleshooting: guide/troubleshooting.md
+          - FAQ: guide/faq.md
   - How it works: architecture.md
   - Command reference:
       - reference/index.md
