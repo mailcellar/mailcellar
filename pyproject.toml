@@ -1,6 +1,6 @@
 [project]
 name = "mailcellar"
-version = "0.32.0"
+version = "0.32.1"
 description = "Gmail and IMAP backups in gyb's format, with offloading old mail, deduplication, restore, search, reports and a read-only MCP server"
 readme = "README.md"
 license = "Apache-2.0"

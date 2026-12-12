@@ -6,27 +6,30 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
-## Unreleased
+## 0.32.1 (2026-12-12)
+
+**Upgrading from 0.32.0:** no database's schema changes. A run that
+`forget` held before 0.32.1 still undoes, leaving its rows to
+`mailcellar meta`.
 
 ### Added
 - A guide to asking an AI client about your mail through `mcp`
   ([guide](docs/guide/ai-client.md)).
-- The FAQ's comparison with other tools includes Google's Gmail MCP
-  server and ones you run yourself, and how `mailcellar mcp` differs
+- The FAQ compares `mailcellar mcp` with Google's Gmail MCP server and
+  with ones you run yourself
   ([FAQ](docs/guide/faq.md#how-does-it-compare-with-other-tools)).
 
 ### Changed
 - The FAQ has a page of its own, apart from Troubleshooting
   ([FAQ](docs/guide/faq.md)).
-- The README puts the quick start before the commands, groups them and the
-  guides by task, and says what `mcp` offers; the documentation site's
-  guides are grouped the same way.
+- The README and the documentation site group the guides by task; the
+  README puts the quick start first and says what `mcp` offers.
 
 ### Fixed
-- `forget --undo` puts back each message's thread, date, size and labels,
-  which `forget` now keeps with the held run. Before, mail the mailbox had
-  already deleted came back without them, so `report storage` counted its
-  size as nothing ([reference](docs/reference/forget.md)).
+- `forget --undo` puts back each message's thread, date, size and labels.
+  Before, mail the mailbox had already deleted came back without them, so
+  `report storage` counted it as freeing nothing
+  ([reference](docs/reference/forget.md)).
 - The upgrade instructions say what to run when uv finds nothing to
   upgrade just after a release
   ([guide](docs/guide/scheduling.md#after-upgrading)).
