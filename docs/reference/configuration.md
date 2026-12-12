@@ -187,7 +187,8 @@ nothing and prints no credentials. It takes no options.
 
 `-v` shows the mailbox's retries and Gmail's rate-limit waits, `-q` only warnings and
 errors, and `--help` the command's options. `-v` and `-q` can go anywhere on
-the line. `mailcellar --version` shows the installed version.
+the line. `mailcellar --version` (or `mailcellar version`) shows the installed
+version.
 
 **Progress.** A step that takes more than a couple of seconds (downloading,
 reading the mailbox's state before an apply, trashing, verifying, indexing for
