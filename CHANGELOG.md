@@ -18,6 +18,10 @@ keep stable is in [What stays stable](docs/reference/stability.md).
   `sort: date` gives the newest first, as before
   ([reference](docs/reference/mcp.md)).
 
+### Fixed
+- The guide to finding mail covers IMAP mailboxes too, rather than
+  speaking only of Gmail.
+
 ## 0.31.0 (2026-12-12)
 
 **Upgrading from 0.30.0:** no database's schema changes.
