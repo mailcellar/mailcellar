@@ -11,8 +11,13 @@ subject or body, whole words with diacritics ignored:
     -newsletter             without the word
     report*                 words starting with "report"
 
-It is translated to SQLite FTS5's syntax by fts_query(), so punctuation in a
-word (an address, a hyphen) never breaks the query.
+and operators answered from meta.sqlite rather than the index (FILTERS),
+each of which can be left out with -: label:receipts, has:attachment,
+filename:pdf, cc:alex, list:example.org, is:bulk. A query needs a word or
+an operator that isn't left out.
+
+Words are translated to SQLite FTS5's syntax by to_fts(), so punctuation
+in a word (an address, a hyphen) never breaks the query.
 """
 
 import json
@@ -31,11 +36,22 @@ from mailcellar.search import index
 logger = logging.getLogger(__name__)
 
 FIELDS = {"from": "sender", "to": "recipients", "subject": "subject"}
+# Operators answered from meta.sqlite, with the one value each takes where it takes one.
+FILTERS = {
+    "label": None,
+    "has": "attachment",
+    "filename": None,
+    "cc": None,
+    "list": None,
+    "is": "bulk",
+}
 ORDERS = ("date", "relevance")  # newest first; best matches first
 # bm25() weights for the indexed columns, in the index's order: sender,
 # recipients, subject, body. A match in the subject or sender counts most.
 WEIGHTS = (5.0, 2.0, 8.0, 1.0)
-_TERM_RE = re.compile(r'(-?)(?:(from|to|subject):)?("[^"]*"?|[^\s"]+)', re.I)
+_TERM_RE = re.compile(
+    r'(-?)(?:(from|to|subject|label|has|filename|cc|list|is):)?("[^"]*"?|[^\s"]+)', re.I
+)
 _WORD_RE = re.compile(r"[^\W_]+")  # what unicode61 counts as a word, near enough
 SNIPPET_WIDTH = 160  # characters of a result's body shown around the words found
 
@@ -57,14 +73,24 @@ class Phrase:
 
 
 @dataclass(frozen=True)
+class Filter:
+    """An operator answered from meta.sqlite: label:receipts, -has:attachment."""
+
+    kind: str  # a key of FILTERS
+    value: str  # lower case
+    negated: bool = False
+
+
+@dataclass(frozen=True)
 class Query:
     """
     A parsed query: every group must match, any phrase within a group will
-    do (OR), and none of the excluded phrases may.
+    do (OR), none of the excluded phrases may, and every filter must hold.
     """
 
     groups: tuple[tuple[Phrase, ...], ...]
     excluded: tuple[Phrase, ...] = ()
+    filters: tuple[Filter, ...] = ()
 
 
 def _phrase(value: str, column: str) -> Phrase | None:
@@ -78,18 +104,40 @@ def _phrase(value: str, column: str) -> Phrase | None:
     return Phrase(inner, column, prefix)
 
 
+def _filter(kind: str, value: str, negated: bool) -> Filter:
+    """One operator and its value. Raises QueryError."""
+    value = value.strip('"').strip().lower()
+    wanted = FILTERS[kind]
+    if wanted and value != wanted:
+        raise QueryError(f"{kind}: takes {wanted}, as in {kind}:{wanted}")
+    if not value:
+        raise QueryError(f"{kind}: needs something to look for, as in {kind}:example")
+    return Filter(kind, value, negated)
+
+
 def parse(query: str) -> Query:
-    """A query's phrases (see the module docstring). Raises QueryError."""
+    """A query's phrases and operators (see the module docstring). Raises QueryError."""
     query = query.replace("\x00", " ")  # FTS5 reads a NUL as the end of the query
     groups: list[list[Phrase]] = []
     excluded: list[Phrase] = []
-    join = False
+    filters: list[Filter] = []
+    join = after_filter = False
     for m in _TERM_RE.finditer(query):
         negated, field, value = m.groups()
+        field = field.lower() if field else ""
         if not negated and not field and value == "OR":
+            if after_filter:
+                raise QueryError("OR goes between words, not operators such as label:")
             join = bool(groups)
             continue
-        phrase = _phrase(value, FIELDS[field.lower()] if field else "")
+        if field in FILTERS:
+            if join:
+                raise QueryError("OR goes between words, not operators such as label:")
+            filters.append(_filter(field, value, bool(negated)))
+            after_filter = True
+            continue
+        after_filter = False
+        phrase = _phrase(value, FIELDS[field] if field else "")
         if phrase is None:
             join = False
         elif negated:
@@ -100,12 +148,13 @@ def parse(query: str) -> Query:
             join = False
         else:
             groups.append([phrase])
-    if not groups:
+    if not groups and not any(not f.negated for f in filters):
         raise QueryError(
-            'say what to look for: a word, a "phrase", or from:, to: or subject: and a word'
-            + (" (a query can't only leave words out)" if excluded else "")
+            'say what to look for: a word, a "phrase", from:, to: or subject: and a word, '
+            "or an operator such as label:receipts or has:attachment"
+            + (" (a query can't only leave things out)" if excluded or filters else "")
         )
-    return Query(tuple(tuple(g) for g in groups), tuple(excluded))
+    return Query(tuple(tuple(g) for g in groups), tuple(excluded), tuple(filters))
 
 
 def _fts_phrase(phrase: Phrase) -> str:
@@ -114,7 +163,9 @@ def _fts_phrase(phrase: Phrase) -> str:
 
 
 def to_fts(query: Query) -> str:
-    """The FTS5 MATCH expression for a parsed query."""
+    """The FTS5 MATCH expression for a parsed query's words; "" if it has none."""
+    if not query.groups:
+        return ""
     groups = [[_fts_phrase(p) for p in g] for g in query.groups]
     expr = " AND ".join(g[0] if len(g) == 1 else "(" + " OR ".join(g) + ")" for g in groups)
     if query.excluded:
@@ -125,6 +176,16 @@ def to_fts(query: Query) -> str:
 def fts_query(query: str) -> str:
     """The FTS5 MATCH expression for a query (see the module docstring). Raises QueryError."""
     return to_fts(parse(query))
+
+
+def fts_terms(query: Query) -> tuple[str, str]:
+    """
+    (what must match, what mustn't) as FTS5 expressions for find(). With
+    words, the first holds both; without, the second holds the words left out.
+    """
+    if query.groups:
+        return to_fts(query), ""
+    return "", " OR ".join(_fts_phrase(p) for p in query.excluded)
 
 
 # ── snippets ─────────────────────────────────────────────────────────────────
@@ -346,27 +407,34 @@ def find(
     after_ms: int | None = None,
     before_ms: int | None = None,
     order: str = "date",
+    exclude: str = "",
 ) -> list[Hit]:
     """
-    Every indexed message of the accounts that matches: newest first, or by
-    "relevance", best first by bm25() with WEIGHTS, then newest first.
+    Every indexed message of the accounts that matches (every one when match
+    is "") and doesn't match exclude: newest first, or by "relevance", best
+    first by bm25() with WEIGHTS, then newest first (newest first without a match).
     """
     if order not in ORDERS:
         raise ValueError(f"order must be one of {ORDERS}, not {order!r}")
-    sql = [
-        """SELECT d.account, d.gmail_id, d.path, d.internal_date, d.sender, d.subject
-           FROM text JOIN docs d ON d.doc = text.rowid
-           WHERE text MATCH ?""",
-        f"AND d.account IN ({', '.join('?' * len(accounts))})",
-    ]
-    params: list = [match, *accounts]
+    columns = "d.account, d.gmail_id, d.path, d.internal_date, d.sender, d.subject"
+    if match:
+        sql = [f"SELECT {columns} FROM text JOIN docs d ON d.doc = text.rowid WHERE text MATCH ?"]
+        params: list = [match]
+    else:
+        sql, params = [f"SELECT {columns} FROM docs d WHERE 1"], []
+    sql.append(f"AND d.account IN ({', '.join('?' * len(accounts))})")
+    params += accounts
+    if exclude:
+        sql.append("AND d.doc NOT IN (SELECT rowid FROM text WHERE text MATCH ?)")
+        params.append(exclude)
     if after_ms is not None:
         sql.append("AND d.internal_date >= ?")
         params.append(after_ms)
     if before_ms is not None:
         sql.append("AND d.internal_date < ?")
         params.append(before_ms)
-    rank = f"bm25(text, {', '.join(map(str, WEIGHTS))}), " if order == "relevance" else ""
+    by_rank = order == "relevance" and match
+    rank = f"bm25(text, {', '.join(map(str, WEIGHTS))}), " if by_rank else ""
     sql.append(f"ORDER BY {rank}d.internal_date DESC, d.gmail_id")
     return [Hit(*row) for row in con.execute(" ".join(sql), params)]
 

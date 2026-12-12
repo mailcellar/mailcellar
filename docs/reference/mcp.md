@@ -31,7 +31,7 @@ mailcellar mcp --data ~/mailcellar --account alex@example.com
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `list_accounts` | none | For each account served: `messages` in the backup, `indexed` and `not_indexed` by search, `index_updated`, `offloaded` now, and `last_backup` with its `status` |
-| `search` | `query`, and optionally `accounts`, `offloaded`, `rules`, `batches`, `after`, `before`, `sort`, `limit` (default 20, at most 200), `offset` | `results`, each with [`search --format json`'s fields](search.md#output-for-scripts-and-pickers); `matches`, `shown`, `offset`, `sort`, and `next_offset` while results are left; `index`, per account, as `list_accounts` gives it |
+| `search` | `query`, and optionally `accounts`, `offloaded`, `rules`, `batches`, `after`, `before`, `sort`, `limit` (default 20, at most 200), `offset` | `results`, each with [`search --format json`'s fields](search.md#output-for-scripts-and-pickers); `matches`, `shown`, `offset`, `sort`, and `next_offset` while results are left; `index`, per account, as `list_accounts` gives it; with [operators](search.md#operators), `not_in_meta` when some mail found isn't in `meta.sqlite` yet |
 | `read_message` | `account`, `id`, and optionally `max_chars` | [`show --format json`'s object](search.md#reading-one-message-show) |
 
 `query` takes [`search`'s query language](search.md); `after` and
