@@ -28,6 +28,12 @@ and `.eml` file, the `mailcellar show` command that prints the message, and
 for offloaded mail the `mailcellar restore … --id` command that puts it
 back. The exit status is 1 when nothing matches.
 
+`--sort relevance` puts the best matches first instead: a word found in the
+subject or sender counts for more than one in the body, and mail that
+matches equally well comes newest first. It helps most with a broad query,
+whose best match may not be among the newest 50. `--sort date`, newest
+first, is the default.
+
 ## Output for scripts and pickers
 
 `--format tsv` prints one tab-separated line per result, and `--format json`

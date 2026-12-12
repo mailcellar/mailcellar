@@ -17,11 +17,21 @@ from mailcellar.mcp.protocol import Tool
 from mailcellar.report.cli import parse_before
 from mailcellar.report.db import AnalyticsError
 from mailcellar.search import db
-from mailcellar.search.query import Offload, QueryError, find, fts_query, hit_fields, keep
+from mailcellar.search.query import (
+    ORDERS,
+    Offload,
+    QueryError,
+    find,
+    fts_query,
+    hit_fields,
+    keep,
+    read_offloads,
+)
 from mailcellar.show.view import NotFound, as_dict, load, view
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 200
+DEFAULT_SORT = "relevance"  # a model rarely wants only the newest
 
 
 class ToolError(Exception):
@@ -46,7 +56,8 @@ TOOLS = (
     Tool(
         "search",
         "Search the backed-up mail",
-        "Find messages in the backups, mail offloaded out of the mailbox included, newest first. "
+        "Find messages in the backups, mail offloaded out of the mailbox included, best matches "
+        "first (a match in the subject or sender counts most), or newest first with sort: date. "
         "Every word must be found, in the sender, recipients, subject or body (not attachments): "
         '"a phrase" keeps words together; from:, to: and subject: limit where a word is looked '
         "for; OR between two words takes either; -word leaves a word out; word* matches the "
@@ -79,11 +90,23 @@ TOOLS = (
                     "type": "string",
                     "description": "Only mail older than this: YYYY-MM-DD, or a time ago",
                 },
+                "sort": {
+                    "type": "string",
+                    "enum": list(ORDERS),
+                    "description": f"relevance: best matches first; date: newest first "
+                    f"(default {DEFAULT_SORT})",
+                },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": MAX_LIMIT,
                     "description": f"At most this many results (default {DEFAULT_LIMIT})",
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Skip this many results: an earlier answer's next_offset, "
+                    "for the results after it",
                 },
             },
             "required": ["query"],
@@ -199,6 +222,8 @@ class Search:
     after_ms: int | None
     before_ms: int | None
     limit: int
+    order: str = DEFAULT_SORT
+    offset: int = 0
 
 
 def search_request(arguments: dict, accounts, now: datetime) -> Search:
@@ -215,6 +240,9 @@ def search_request(arguments: dict, accounts, now: datetime) -> Search:
     offloaded = arguments.get("offloaded", False)
     if not isinstance(offloaded, bool):
         raise ToolError("offloaded must be true or false")
+    order = _string(arguments, "sort") or DEFAULT_SORT
+    if order not in ORDERS:
+        raise ToolError(f"sort must be one of {', '.join(ORDERS)}")
     names = _strings(arguments, "accounts")
     chosen = tuple(dict.fromkeys(pick(n, accounts) for n in names)) if names else tuple(accounts)
     return Search(
@@ -226,6 +254,8 @@ def search_request(arguments: dict, accounts, now: datetime) -> Search:
         after_ms,
         before_ms,
         _int(arguments, "limit", 1, MAX_LIMIT) or DEFAULT_LIMIT,
+        order,
+        _int(arguments, "offset", 0) or 0,
     )
 
 
@@ -369,24 +399,6 @@ def list_accounts(served: Served) -> dict:
     return {"accounts": accounts}
 
 
-def read_offloads(folder: Path, account: str) -> dict[tuple[str, str], Offload]:
-    path = sidecar.meta_path(folder)
-    if not path.is_file():
-        return {}
-    con = _ro(path)
-    try:
-        return {
-            (account, gid): Offload(batch, rule)
-            for gid, batch, rule in con.execute(
-                "SELECT gmail_id, batch, rule FROM offloaded WHERE restored_ms IS NULL"
-            )
-        }
-    except sqlite3.Error:
-        return {}
-    finally:
-        con.close()
-
-
 def search(served: Served, request: Search) -> dict:
     con = open_index(served.data)
     if con is None:
@@ -395,7 +407,14 @@ def search(served: Served, request: Search) -> dict:
             "terminal (the first time reads every message)"
         )
     try:
-        hits = find(con, request.match, list(request.accounts), request.after_ms, request.before_ms)
+        hits = find(
+            con,
+            request.match,
+            list(request.accounts),
+            request.after_ms,
+            request.before_ms,
+            request.order,
+        )
         fresh = [freshness(con, a, served.folder(a)) for a in request.accounts]
     finally:
         con.close()
@@ -403,7 +422,7 @@ def search(served: Served, request: Search) -> dict:
     for account in request.accounts:
         offloads |= read_offloads(served.folder(account), account)
     hits = keep(hits, offloads, request.offloaded, request.rules, request.batches)
-    shown = hits[: request.limit]
+    shown = hits[request.offset : request.offset + request.limit]
     out = {
         "results": [
             hit_fields(h, served.folder(h.account), offloads.get((h.account, h.gmail_id)))
@@ -411,8 +430,12 @@ def search(served: Served, request: Search) -> dict:
         ],
         "matches": len(hits),
         "shown": len(shown),
+        "offset": request.offset,
+        "sort": request.order,
         "index": fresh,
     }
+    if request.offset + len(shown) < len(hits):
+        out["next_offset"] = request.offset + len(shown)
     missing = sum(f["not_indexed"] for f in fresh)
     if missing:
         what = "message isn't" if missing == 1 else "messages aren't"

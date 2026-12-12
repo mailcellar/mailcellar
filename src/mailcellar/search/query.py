@@ -16,13 +16,22 @@ word (an address, a hyphen) never breaks the query.
 """
 
 import json
+import logging
 import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from mailcellar.backup import sidecar
+
+logger = logging.getLogger(__name__)
+
 FIELDS = {"from": "sender", "to": "recipients", "subject": "subject"}
+ORDERS = ("date", "relevance")  # newest first; best matches first
+# bm25() weights for the indexed columns, in the index's order: sender,
+# recipients, subject, body. A match in the subject or sender counts most.
+WEIGHTS = (5.0, 2.0, 8.0, 1.0)
 _TERM_RE = re.compile(r'(-?)(?:(from|to|subject):)?("[^"]*"?|[^\s"]+)', re.I)
 
 
@@ -192,8 +201,14 @@ def find(
     accounts: list[str],
     after_ms: int | None = None,
     before_ms: int | None = None,
+    order: str = "date",
 ) -> list[Hit]:
-    """Every indexed message of the accounts that matches, newest first."""
+    """
+    Every indexed message of the accounts that matches: newest first, or by
+    "relevance", best first by bm25() with WEIGHTS, then newest first.
+    """
+    if order not in ORDERS:
+        raise ValueError(f"order must be one of {ORDERS}, not {order!r}")
     sql = [
         """SELECT d.account, d.gmail_id, d.path, d.internal_date, d.sender, d.subject
            FROM text JOIN docs d ON d.doc = text.rowid
@@ -207,5 +222,26 @@ def find(
     if before_ms is not None:
         sql.append("AND d.internal_date < ?")
         params.append(before_ms)
-    sql.append("ORDER BY d.internal_date DESC, d.gmail_id")
+    rank = f"bm25(text, {', '.join(map(str, WEIGHTS))}), " if order == "relevance" else ""
+    sql.append(f"ORDER BY {rank}d.internal_date DESC, d.gmail_id")
     return [Hit(*row) for row in con.execute(" ".join(sql), params)]
+
+
+def read_offloads(folder: Path, account: str) -> dict[tuple[str, str], Offload]:
+    """The backup's messages offloaded now (not restored since), from meta.sqlite, read-only."""
+    path = sidecar.meta_path(folder)
+    if not path.is_file():
+        return {}
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        return {
+            (account, gid): Offload(batch, rule)
+            for gid, batch, rule in con.execute(
+                "SELECT gmail_id, batch, rule FROM offloaded WHERE restored_ms IS NULL"
+            )
+        }
+    except sqlite3.Error as exc:
+        logger.warning(f"{path}: cannot read what was offloaded ({exc}); run mailcellar meta")
+        return {}
+    finally:
+        con.close()

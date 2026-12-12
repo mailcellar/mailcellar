@@ -31,11 +31,14 @@ mailcellar mcp --data ~/mailcellar --account alex@example.com
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `list_accounts` | none | For each account served: `messages` in the backup, `indexed` and `not_indexed` by search, `index_updated`, `offloaded` now, and `last_backup` with its `status` |
-| `search` | `query`, and optionally `accounts`, `offloaded`, `rules`, `batches`, `after`, `before`, `limit` (default 20, at most 200) | `results`, each with [`search --format json`'s fields](search.md#output-for-scripts-and-pickers); `matches` and `shown`; `index`, per account, as `list_accounts` gives it |
+| `search` | `query`, and optionally `accounts`, `offloaded`, `rules`, `batches`, `after`, `before`, `sort`, `limit` (default 20, at most 200), `offset` | `results`, each with [`search --format json`'s fields](search.md#output-for-scripts-and-pickers); `matches`, `shown`, `offset`, `sort`, and `next_offset` while results are left; `index`, per account, as `list_accounts` gives it |
 | `read_message` | `account`, `id`, and optionally `max_chars` | [`show --format json`'s object](search.md#reading-one-message-show) |
 
 `query` takes [`search`'s query language](search.md); `after` and
-`before` take a date (`YYYY-MM-DD`) or a time ago (`6m`, `2y`). Every tool
+`before` take a date (`YYYY-MM-DD`) or a time ago (`6m`, `2y`). `sort` is
+`relevance` by default, the best matches first as `search --sort relevance`
+gives them, or `date` for the newest first. To see the results after the
+first `limit`, call again with `offset` set to the answer's `next_offset`. Every tool
 is marked read-only for the client. A call with a wrong argument gets an
 error saying what to change.
 

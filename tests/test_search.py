@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from contextlib import closing
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from mailcellar.search.query import (
     Hit,
     Offload,
     QueryError,
+    find,
     fts_query,
     keep,
     render,
@@ -217,6 +219,39 @@ def test_offload_filters_keep_only_offloaded_mail_of_the_rules_and_batches():
     assert ids(keep(hits, offloads, rules={"news"}, batches={BATCH})) == []
 
 
+def indexed(tmp_path, docs) -> sqlite3.Connection:
+    """An index holding docs: (gmail_id, date, subject, body), in that order."""
+    con = db.open_db(tmp_path / "search.sqlite")
+    for gid, ms, subject, body in docs:
+        doc = con.execute(
+            "INSERT INTO docs (account, gmail_id, path, size, internal_date, sender, subject, "
+            "text_version) VALUES (?, ?, ?, 0, ?, 'Alice', ?, ?)",
+            (ACCOUNT, gid, f"{gid}.eml", ms, subject, index.TEXT_VERSION),
+        ).lastrowid
+        con.execute(
+            "INSERT INTO text (rowid, sender, recipients, subject, body) VALUES (?, ?, '', ?, ?)",
+            (doc, "Alice", subject, body),
+        )
+    return con
+
+
+def test_relevance_puts_a_match_in_the_subject_first_and_ties_newest_first(tmp_path):
+    docs = [
+        ("subject", T0, "Invoice 1042", "Please pay."),
+        ("body", T0 + DAY, "Hello", "An invoice is attached."),
+        ("twin-old", T0 + 2 * DAY, "Notes", "The invoice again."),
+        ("twin-new", T0 + 3 * DAY, "Notes", "The invoice again."),
+    ]
+    with closing(indexed(tmp_path, docs)) as con:
+        ids = lambda order: [h.gmail_id for h in find(con, '"invoice"', [ACCOUNT], order=order)]  # noqa: E731
+        assert ids("date") == ["twin-new", "twin-old", "body", "subject"]
+        assert ids("relevance")[0] == "subject"
+        twins = ids("relevance")
+        assert twins.index("twin-new") == twins.index("twin-old") - 1  # equal scores: newest first
+        with pytest.raises(ValueError, match="order"):
+            find(con, '"invoice"', [ACCOUNT], order="best")
+
+
 def test_a_result_shows_date_sender_subject_file_and_how_to_read_and_restore(tmp_path):
     lines = render(hit("m2"), tmp_path, Offload(BATCH, "old work"))
     assert lines[0] == "2023-11-15  Alice"
@@ -306,6 +341,13 @@ def found(capsys):
 def test_search_finds_words_in_the_subject_and_body_newest_first(backup, capsys):
     assert search("invoice") == 0
     assert found(capsys) == ["m3", "m2"]
+
+
+def test_sort_relevance_puts_the_best_match_first(backup, capsys):
+    assert search("invoice", "--sort", "relevance") == 0
+    assert found(capsys) == ["m2", "m3"]  # m2 has it in the subject and body, m3 in the body
+    search("invoice", "--sort", "relevance", "--limit", "1")
+    assert "2 matches; showing the best 1 (--limit for more)" in capsys.readouterr().out
 
 
 def test_search_finds_by_sender_recipient_phrase_and_prefix(backup, capsys):

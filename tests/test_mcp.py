@@ -139,6 +139,9 @@ def test_search_s_arguments_are_checked_for_the_model_to_correct():
     assert got.after_ms == int(datetime(2026, 6, 1, tzinfo=UTC).timestamp() * 1000)
     got = tools.search_request({"query": "x", "accounts": ["other"]}, accounts, NOW)
     assert got.accounts == (OTHER,) and got.limit == tools.DEFAULT_LIMIT
+    assert (got.order, got.offset) == ("relevance", 0)
+    got = tools.search_request({"query": "x", "sort": "date", "offset": 40}, accounts, NOW)
+    assert (got.order, got.offset) == ("date", 40)
     for arguments, why in [
         ({}, "query is required"),
         ({"query": "-x"}, "say what to look for"),
@@ -149,6 +152,9 @@ def test_search_s_arguments_are_checked_for_the_model_to_correct():
         ({"query": "x", "offloaded": "yes"}, "true or false"),
         ({"query": "x", "rules": [1]}, "list of strings"),
         ({"query": "x", "folder": "INBOX"}, "unknown argument 'folder'"),
+        ({"query": "x", "sort": "newest"}, "sort must be one of date, relevance"),
+        ({"query": "x", "offset": -1}, "offset must be from 0 up"),
+        ({"query": "x", "offset": "20"}, "offset must be a whole number"),
     ]:
         with pytest.raises(tools.ToolError, match=why):
             tools.search_request(arguments, accounts, NOW)
@@ -251,6 +257,28 @@ def test_search_narrows_as_the_command_does(data):
     assert [r["id"] for r in got["results"]] == ["o1"] and "note" not in got
     got, _ = call(data, "search", {"query": "invoice", "rules": ["new work"]})
     assert got["matches"] == 0
+
+
+def test_search_puts_the_best_match_first_unless_asked_for_the_newest(data):
+    got, _ = call(data, "search", {"query": "invoice", "accounts": [ACCOUNT]})
+    assert got["sort"] == "relevance"
+    assert [r["id"] for r in got["results"]] == ["m1", "m2"]  # m1 has it in the subject
+    got, _ = call(data, "search", {"query": "invoice", "sort": "date"})
+    assert got["sort"] == "date" and got["matches"] == 3
+
+
+def test_offset_pages_through_the_results_without_gaps_or_repeats(data):
+    pages, offset = [], 0
+    while offset is not None:
+        got, failed = call(data, "search", {"query": "invoice", "limit": 2, "offset": offset})
+        assert not failed and got["offset"] == offset and got["matches"] == 3
+        pages.append([(r["account"], r["id"]) for r in got["results"]])
+        offset = got.get("next_offset")
+    assert [len(p) for p in pages] == [2, 1]
+    everything, _ = call(data, "search", {"query": "invoice"})
+    assert pages[0] + pages[1] == [(r["account"], r["id"]) for r in everything["results"]]
+    got, _ = call(data, "search", {"query": "invoice", "offset": 10})
+    assert got["results"] == [] and got["shown"] == 0 and "next_offset" not in got
 
 
 def test_read_message_gives_show_s_json_cut_at_the_server_s_limit(data):
