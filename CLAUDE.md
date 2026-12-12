@@ -41,6 +41,10 @@ uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|heal
 
 ## Rules
 
+- Before reporting a change done, check it against the Definition of Done
+  (`.claude/rules/definition-of-done.md`): the checks to run, the docs,
+  changelog and IMAP-wording rules, real-backup evidence, and the review
+  tiers.
 - The data root (mail, derived databases, plans, logs) and the config
   folder (OAuth clients, tokens) live outside the repo: `$MAILCELLAR_DATA`,
   `data_dir` in settings.toml or `~/mailcellar`, and `$MAILCELLAR_CONFIG` or
@@ -72,8 +76,6 @@ uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|heal
   `sidecar.open_meta` does it for `meta.sqlite` (`meta.sqlite.pre-vN` next
   to it, before the first write); for `dedup.sqlite` and `search.sqlite`,
   copy them yourself, or rebuild them (`dedup index`, a search).
-- Check changes against the real backups, read-only. Committed files
-  (code, README, docs/) never quote figures from them.
 - Run live Gmail operations that take more than a couple of minutes in the
   background. Trashing goes at about 35 messages a second (2,000 in about
   a minute), most of it reading each message back.
@@ -82,10 +84,6 @@ uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|heal
 - Anything that adds messages to a backup or removes them appends a link
   to its hash chain first (`chain.append`, `backup/chain.py`), so
   `verify --chain` can tell it from tampering.
-- Schema changes go through `SCHEMA_VERSION` + `MIGRATIONS`
-  (`dedup/db.py`, `backup/sidecar.py`); migrations must be safe to repeat.
-- Bump `message.PARSER_VERSION` whenever `parse_message()` output changes.
-- Matching changes need evidence from the real backups.
 - Tests use the fakes in `tests/` (`FakeMailbox`, `FakeService`,
   `FakeBackup`); never call the real API from tests. `tests/conftest.py`
   pins the data root and config folder to each test's directory, so no
@@ -96,25 +94,6 @@ uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|heal
   points; a new top-level module is for code several commands share
   (as `gmailapi.py`, `mailbox.py` and `message.py` are), never for a
   command.
-- Docs: every option of a command goes in its page under `docs/reference/`
-  (`tests/test_reference_docs.py` fails when `--help` lists one the page
-  doesn't name); a new guide goes in `docs/guide/`, `mkdocs.yml`'s `nav` and
-  the README's Documentation list. The README stays a landing page. Build in
-  strict mode (a broken link fails) with the command above. Write Markdown
-  the site and GitHub render alike (CONTRIBUTING.md, "The documentation
-  site"; `tests/test_docs_markdown.py` checks most of it), and check a docs
-  change in the built `site/`: GitHub and Markdown previews render like
-  each other, not like the site. A change a user would notice also gets a
-  line under `## Unreleased` in `CHANGELOG.md`.
-- Public text (README, docs, posts) about offloading, dedup or restore
-  covers IMAP too: say "mailbox", "mail client" and "marked", not
-  "Gmail", "label" or "Gmail's web UI", unless the point is Gmail-only.
-  Over IMAP the review uses a keyword or a folder, and a Google Cloud
-  project comes only with the Gmail API. When checking this, grep
-  README.md, docs/index.md, docs/guide/ and docs/reference/ for
-  `Gmail API`, `another provider`, `other provider`, `as for Gmail`,
-  `in Gmail`, `Gmail's Trash` and `from Gmail`, and judge every hit; a
-  read-through misses them.
 - Commits: Conventional Commits, `type(scope): summary` (types and scopes
   in CONTRIBUTING.md); the body says why and what it was checked against,
   real data as counts only; one logical change per commit, passing ruff
