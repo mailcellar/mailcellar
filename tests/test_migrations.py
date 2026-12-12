@@ -1,5 +1,5 @@
 """
-Every schema migration must be safe to repeat (CLAUDE.md). A migration's
+Every schema migration must be safe to repeat (.claude/rules/definition-of-done.md). A migration's
 steps can run and the version bump not be recorded: a crash in between, or
 a step that commits on its own (SQLite's ALTER TABLE does, outside a
 transaction). The next open then runs the steps again on a database that
