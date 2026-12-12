@@ -15,10 +15,13 @@ from mailcellar.search import db, index
 from mailcellar.search.query import (
     Hit,
     Offload,
+    Phrase,
+    Query,
     QueryError,
     find,
     fts_query,
     keep,
+    parse,
     render,
     render_json,
     render_tsv,
@@ -105,6 +108,17 @@ def test_a_quote_inside_a_word_cannot_break_out_of_the_phrase():
             continue
         con.execute("SELECT * FROM t WHERE t MATCH ?", (match,)).fetchall()  # no syntax error
     con.close()
+
+
+def test_the_parsed_query_keeps_fields_prefixes_and_what_is_left_out():
+    assert parse('from:alex "pay the" bill* OR fee -spam') == Query(
+        groups=(
+            (Phrase("alex", "sender"),),
+            (Phrase("pay the"),),
+            (Phrase("bill", prefix=True), Phrase("fee")),
+        ),
+        excluded=(Phrase("spam"),),
+    )
 
 
 # ── the indexed text ─────────────────────────────────────────────────────────
