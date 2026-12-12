@@ -95,7 +95,7 @@ def test_bad_requests_get_json_rpc_errors(line, code):
 def test_every_tool_is_listed_read_only_and_closed_world():
     _, reply = respond(request(1, "tools/list"))
     listed = reply["result"]["tools"]
-    assert [t["name"] for t in listed] == ["list_accounts", "search", "read_message"]
+    assert [t["name"] for t in listed] == ["list_accounts", "search", "read_message", "read_thread"]
     for t in listed:
         assert t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"]
         assert t["annotations"]["openWorldHint"] is False
@@ -308,6 +308,44 @@ def test_read_message_gives_show_s_json_cut_at_the_server_s_limit(data):
     assert len(got["body"]) == 10
 
 
+def test_read_thread_gives_the_conversation_oldest_first_within_the_limit(data):
+    with closing(sidecar.open_meta(data / ACCOUNT)) as con, con:
+        con.execute("UPDATE messages SET thread_id = 'conv' WHERE gmail_id IN ('m1', 'm3')")
+        con.execute("UPDATE messages SET internal_date = internal_date + 1 WHERE gmail_id = 'm1'")
+    got, failed = call(data, "read_thread", {"account": "a@", "id": "m1"}, max_chars=3000)
+    assert not failed and got["thread_id"] == "conv"
+    assert got["messages"] == 2 and got["shown"] == 2 and got["left_out"] == []
+    assert [m["id"] for m in got["thread"]] == ["m3", "m1"]  # oldest first
+    newsletter, invoice = got["thread"]
+    assert invoice["body"] == "Please pay the invoice." and not invoice["truncated"]
+    # the short body's unused share goes to the long one
+    assert len(newsletter["body"]) == 3000 - len(invoice["body"]) and newsletter["truncated"]
+    same, _ = call(data, "read_thread", {"account": ACCOUNT, "thread_id": "conv"}, max_chars=3000)
+    assert same == got
+    found, _ = call(data, "search", {"query": "pay", "accounts": [ACCOUNT]})
+    assert [(r["id"], r["thread_id"]) for r in found["results"]] == [("m1", "conv")]
+
+
+def test_read_thread_shows_a_message_without_one_alone_and_says_why_it_can_t(data):
+    with closing(sidecar.open_meta(data / ACCOUNT)) as con, con:
+        con.execute("UPDATE messages SET thread_id = '' WHERE gmail_id = 'm2'")
+    got, failed = call(data, "read_thread", {"account": ACCOUNT, "id": "m2"})
+    assert not failed and got["thread_id"] is None and got["messages"] == 1
+    assert [m["id"] for m in got["thread"]] == ["m2"]
+    assert "records no thread for m2" in got["note"]
+    found, _ = call(data, "search", {"query": "signed"})
+    assert [(r["id"], r["thread_id"]) for r in found["results"]] == [("m2", None)]
+    for arguments, why in [
+        ({"account": ACCOUNT}, "give thread_id or id: "),
+        ({"account": ACCOUNT, "id": "m1", "thread_id": "t-m1"}, "not both"),
+        ({"account": ACCOUNT, "thread_id": "nope"}, "no thread nope in"),
+        ({"account": ACCOUNT, "id": "nope"}, "no message nope in"),
+        ({"account": ACCOUNT, "id": "m1", "max_chars": 10}, "unknown argument 'max_chars'"),
+    ]:
+        got, failed = call(data, "read_thread", arguments)
+        assert failed and why in got, arguments
+
+
 def test_a_tool_that_can_t_answer_says_why_and_the_session_goes_on(data):
     replies = session(
         data,
@@ -420,5 +458,5 @@ def test_the_sdk_s_stdio_client_lists_and_calls_the_tools(data):
     )
     assert out.returncode == 0, out.stderr[-2000:]
     got = json.loads(out.stdout)
-    assert got["tools"] == ["list_accounts", "search", "read_message"]
+    assert got["tools"] == ["list_accounts", "search", "read_message", "read_thread"]
     assert got["matches"] == 3 and got["subject"] == "Invoice 2024"

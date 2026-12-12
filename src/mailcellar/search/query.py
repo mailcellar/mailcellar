@@ -26,6 +26,7 @@ import re
 import sqlite3
 import unicodedata
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -375,9 +376,13 @@ def render_tsv(
 
 
 def hit_fields(
-    hit: Hit, folder: Path | None, offload: Offload | None, snippet: str | None = None
+    hit: Hit,
+    folder: Path | None,
+    offload: Offload | None,
+    snippet: str | None = None,
+    thread_id: str = "",
 ) -> dict:
-    """A result's fields for JSON: those of render_tsv()."""
+    """A result's fields for JSON: those of render_tsv(), and its thread (null if unknown)."""
     fields = {
         "date": _date(hit),
         "sender": hit.sender,
@@ -386,6 +391,7 @@ def hit_fields(
         "id": hit.gmail_id,  # the backup's ID: Gmail's, or an IMAP account's
         "path": str(_path(hit, folder)),
         "offloaded": {"rule": offload.rule, "batch": offload.batch} if offload else None,
+        "thread_id": thread_id or None,
     }
     if snippet is not None:
         fields["snippet"] = snippet
@@ -393,10 +399,14 @@ def hit_fields(
 
 
 def render_json(
-    hit: Hit, folder: Path | None, offload: Offload | None, snippet: str | None = None
+    hit: Hit,
+    folder: Path | None,
+    offload: Offload | None,
+    snippet: str | None = None,
+    thread_id: str = "",
 ) -> str:
     """A result as one JSON object on one line (hit_fields)."""
-    return json.dumps(hit_fields(hit, folder, offload, snippet), ensure_ascii=False)
+    return json.dumps(hit_fields(hit, folder, offload, snippet, thread_id), ensure_ascii=False)
 
 
 # ── reading ──────────────────────────────────────────────────────────────────
@@ -456,6 +466,39 @@ def read_offloads(folder: Path, account: str) -> dict[tuple[str, str], Offload]:
         }
     except sqlite3.Error as exc:
         logger.warning(f"{path}: cannot read what was offloaded ({exc}); run mailcellar meta")
+        return {}
+    finally:
+        con.close()
+
+
+THREAD_CHUNK = 500  # IDs per query: well under SQLite's limit on parameters
+
+
+def read_threads(folder: Path, account: str, ids: Iterable[str]) -> dict[tuple[str, str], str]:
+    """
+    The threads meta.sqlite records for these of the backup's messages,
+    read-only; a message it records none for ('' or no row) is left out.
+    """
+    path = sidecar.meta_path(folder)
+    wanted = list(dict.fromkeys(ids))
+    if not wanted or not path.is_file():
+        return {}
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        found = {}
+        for i in range(0, len(wanted), THREAD_CHUNK):
+            chunk = wanted[i : i + THREAD_CHUNK]
+            found |= {
+                (account, gid): thread
+                for gid, thread in con.execute(
+                    "SELECT gmail_id, thread_id FROM messages WHERE thread_id != '' "
+                    f"AND gmail_id IN ({', '.join('?' * len(chunk))})",
+                    chunk,
+                )
+            }
+        return found
+    except sqlite3.Error as exc:
+        logger.warning(f"{path}: cannot read threads ({exc}); run mailcellar meta")
         return {}
     finally:
         con.close()

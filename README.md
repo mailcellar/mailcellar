@@ -109,7 +109,7 @@ mailcellar forget  [ACCOUNT ...] … delete mail from the backup on purpose, hel
 mailcellar restore ACCOUNT …       put backed-up mail back, into its account or another
 mailcellar export  ACCOUNT …       copy mail out: an mbox, a zip, a maildir, or the attachments
 mailcellar search  QUERY …         find mail in the backups, offloaded mail included
-mailcellar show    ACCOUNT ID      print one backed-up message, or copy out an attachment
+mailcellar show    ACCOUNT ID      print a message or its thread, or copy out an attachment
 mailcellar mcp                     let an AI client search and read the backups, read-only
 mailcellar hold    add|list|show|release   keep mail for a dispute or an audit
 mailcellar report  …               storage, bulk mail, volume, threads, labels, correspondents,

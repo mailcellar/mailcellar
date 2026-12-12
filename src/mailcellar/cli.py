@@ -18,7 +18,7 @@ mailcellar: one command for the Gmail backups and what is done with them.
   mailcellar export  ACCOUNT <selection> --to FILE.mbox|FILE.zip   copy mail out, read-only
   mailcellar hold    add | list | show | release   legal holds: mail nothing may remove
   mailcellar search  QUERY [ACCOUNT ...] [--offloaded]   find mail in the backups
-  mailcellar show    ACCOUNT ID [--format json] [--part N --to FILE]   read one message
+  mailcellar show    ACCOUNT ID [--thread] [--format json] [--part N --to FILE]   read mail
   mailcellar mcp     [--data DIR] [--account ACCOUNT ...]   serve the backups to an AI client
   mailcellar report  storage | bulk | volume | threads | labels | correspondents
                      | health | senders

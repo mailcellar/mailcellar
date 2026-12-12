@@ -27,6 +27,7 @@ from mailcellar.search.query import (
     parse,
     read_offloads,
     read_snippet,
+    read_threads,
     render,
     render_json,
     render_tsv,
@@ -35,7 +36,7 @@ from mailcellar.search.query import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_LIMIT = 50
-FORMATS = {"tsv": render_tsv, "json": render_json}  # text is render()'s
+FORMATS = ("tsv", "json")  # beside text, which render() prints
 
 
 def main(argv=None, prog: str | None = None) -> int:
@@ -145,6 +146,11 @@ def main(argv=None, prog: str | None = None) -> int:
         return 1
     shown = hits[: max(args.limit, 0)]
     snippets = args.snippets or args.format != "text"
+    threads: dict[tuple[str, str], str] = {}
+    if args.format == "json":
+        for account, folder in by_account.items():
+            ids = (h.gmail_id for h in shown if h.account == account)
+            threads |= read_threads(folder, account, ids)
     for hit in shown:
         folder = by_account[hit.account]
         found = (
@@ -155,8 +161,10 @@ def main(argv=None, prog: str | None = None) -> int:
         )
         if args.format == "text":
             print("\n".join(render(*found)))
+        elif args.format == "json":
+            print(render_json(*found, threads.get((hit.account, hit.gmail_id), "")))
         else:
-            print(FORMATS[args.format](*found))
+            print(render_tsv(*found))
     which = "best" if args.sort == "relevance" and query.groups else "newest"
     more = (
         f"; showing the {which} {len(shown):,} (--limit for more)" if len(shown) < len(hits) else ""

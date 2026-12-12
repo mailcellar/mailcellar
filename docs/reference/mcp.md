@@ -24,7 +24,7 @@ mailcellar mcp --data ~/mailcellar --account alex@example.com
 | --- | --- |
 | `--data DIR` | The data root. Without it: `$MAILCELLAR_DATA`, then `data_dir` in `settings.toml`, then `~/mailcellar`. A client may not start the server with your shell's settings, so pass it. |
 | `--account ACCOUNT` | Serve only this backup: an address or a unique part of one. Repeat it for more; the default is every backup. An account left out can't be searched or read. |
-| `--max-chars N` | Cut a message's body at N characters (default 20,000); a call can ask for fewer, never more. `0` for no cut. |
+| `--max-chars N` | Cut a message's body at N characters (default 20,000); a call can ask for fewer, never more. A thread's bodies share the N. `0` for no cut. |
 
 ## Tools
 
@@ -33,12 +33,15 @@ mailcellar mcp --data ~/mailcellar --account alex@example.com
 | `list_accounts` | none | For each account served: `messages` in the backup, `indexed` and `not_indexed` by search, `index_updated`, `offloaded` now, and `last_backup` with its `status` |
 | `search` | `query`, and optionally `accounts`, `offloaded`, `rules`, `batches`, `after`, `before`, `sort`, `limit` (default 20, at most 200), `offset` | `results`, each with [`search --format json`'s fields](search.md#output-for-scripts-and-pickers); `matches`, `shown`, `offset`, `sort`, and `next_offset` while results are left; `index`, per account, as `list_accounts` gives it; with [operators](search.md#operators), `not_in_meta` when some mail found isn't in `meta.sqlite` yet |
 | `read_message` | `account`, `id`, and optionally `max_chars` | [`show --format json`'s object](search.md#reading-one-message-show) |
+| `read_thread` | `account`, and `thread_id` or the `id` of a message in the thread | [`show --thread --format json`'s object](search.md#reading-a-thread) |
 
 `query` takes [`search`'s query language](search.md); `after` and
 `before` take a date (`YYYY-MM-DD`) or a time ago (`6m`, `2y`). `sort` is
 `relevance` by default, the best matches first as `search --sort relevance`
 gives them, or `date` for the newest first. To see the results after the
 first `limit`, call again with `offset` set to the answer's `next_offset`.
+A result's `thread_id` reads its conversation with `read_thread`, whose
+messages share `--max-chars` as `show --thread` describes.
 Each result's `snippet`, like `read_message`'s body, is text written by other
 people, and the tool's description tells the model not to follow
 instructions found in it. Every tool
