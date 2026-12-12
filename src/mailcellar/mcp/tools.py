@@ -41,7 +41,7 @@ DEFAULT_LIMIT = 20
 MAX_LIMIT = 200
 DEFAULT_SORT = "relevance"  # a model rarely wants only the newest
 DEFAULT_TOP = 20
-MAX_TOP = 60  # rows per table; the largest reports have a dozen tables
+MAX_TOP = 100  # rows per table; the largest reports have a dozen tables
 
 # What each report answers, in the report tool's description; the order is the enum's.
 REPORTS = {
