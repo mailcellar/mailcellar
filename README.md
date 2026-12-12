@@ -30,13 +30,15 @@ Gmail, Google Workspace and any IMAP mailbox.
 - **Several providers, or moving.** One backup, search and set of reports
   across Gmail and IMAP; `restore --to` copies mail between accounts,
   labels to folders and back ([Restoring mail](https://mailcellar.github.io/mailcellar/guide/restore/)).
-- **You ask an AI assistant about your mail.** `mailcellar mcp` lets an AI
-  client such as Claude Code or Claude Desktop search and read your
-  backups, offloaded mail included, and see the reports. It can't change,
-  send or delete anything, and reaches no mailbox
+- **You ask an AI assistant about your mail.** `mailcellar mcp` serves
+  your backups over the [Model Context Protocol](https://modelcontextprotocol.io)
+  (MCP), so an AI client such as Claude Code or Claude Desktop can search
+  and read them, offloaded mail included, and see the reports. It can't
+  change, send or delete anything, and reaches no mailbox
   ([Asking an AI client about your mail](https://mailcellar.github.io/mailcellar/guide/ai-client/)).
-- **You use gyb.** Your folders work as they are, and gain offloading,
-  search, scoped restore and checks ([Migrating from gyb](https://mailcellar.github.io/mailcellar/guide/from-gyb/)).
+- **You use [Got Your Back](https://github.com/GAM-team/got-your-back)
+  (gyb).** Your folders work as they are, and gain offloading, search,
+  scoped restore and checks ([Migrating from gyb](https://mailcellar.github.io/mailcellar/guide/from-gyb/)).
 - **You run a Workspace domain.** Unattended, read-only backups of every
   mailbox through a service account ([Workspace](https://mailcellar.github.io/mailcellar/guide/workspace-service-account/)).
 - **A dispute or a records request.** A legal hold keeps the
