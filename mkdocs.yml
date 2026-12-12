@@ -54,8 +54,10 @@ nav:
       - Keep the backup:
           - Backing up, and keeping the backup safe: guide/backing-up.md
           - Scheduled backups: guide/scheduling.md
-      - Free space:
+      - Find and read mail:
           - Finding mail, and deciding what to offload: guide/finding-and-sizing.md
+          - Asking an AI client about your mail: guide/ai-client.md
+      - Free space:
           - Offloading old mail safely: guide/offloading.md
           - Removing duplicate mail: guide/dedup.md
       - Get mail back or out:

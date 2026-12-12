@@ -34,7 +34,7 @@ Gmail, Google Workspace and any IMAP mailbox.
   client such as Claude Code or Claude Desktop search and read your
   backups, offloaded mail included, and see the reports. It can't change,
   send or delete anything, and reaches no mailbox
-  ([Serving the backups to an AI client](https://mailcellar.github.io/mailcellar/reference/mcp/)).
+  ([Asking an AI client about your mail](https://mailcellar.github.io/mailcellar/guide/ai-client/)).
 - **You use gyb.** Your folders work as they are, and gain offloading,
   search, scoped restore and checks ([Migrating from gyb](https://mailcellar.github.io/mailcellar/guide/from-gyb/)).
 - **You run a Workspace domain.** Unattended, read-only backups of every
@@ -209,8 +209,9 @@ The [documentation site](https://mailcellar.github.io/mailcellar/) has the guide
   service account; or [an existing gyb backup](https://mailcellar.github.io/mailcellar/guide/from-gyb/).
 - **Keep the backup:** [check it and keep a second copy](https://mailcellar.github.io/mailcellar/guide/backing-up/),
   and [schedule it](https://mailcellar.github.io/mailcellar/guide/scheduling/).
-- **Free space:** [find mail and decide what to offload](https://mailcellar.github.io/mailcellar/guide/finding-and-sizing/),
-  [offload it safely](https://mailcellar.github.io/mailcellar/guide/offloading/), and
+- **Find and read mail:** [search the backups and the reports](https://mailcellar.github.io/mailcellar/guide/finding-and-sizing/),
+  offloaded mail included, or [ask an AI client](https://mailcellar.github.io/mailcellar/guide/ai-client/).
+- **Free space:** [offload old mail safely](https://mailcellar.github.io/mailcellar/guide/offloading/), and
   [remove duplicates](https://mailcellar.github.io/mailcellar/guide/dedup/).
 - **Get mail back or out:** [restore it](https://mailcellar.github.io/mailcellar/guide/restore/),
   [export it](https://mailcellar.github.io/mailcellar/guide/exporting/), or [keep it on hold](https://mailcellar.github.io/mailcellar/guide/legal-holds/) for
