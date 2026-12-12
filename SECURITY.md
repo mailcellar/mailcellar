@@ -96,4 +96,4 @@ package `mailcellar` on PyPI, and the docs at
 download, and never asks you to bypass macOS's warnings or remove its
 quarantine flag. A paid macOS app sold as "Mailcellar" on newmac.app is
 unrelated to this project
-([how to tell](https://mailcellar.github.io/mailcellar/guide/troubleshooting/#is-this-the-mac-app-called-mailcellar)).
+([how to tell](https://mailcellar.github.io/mailcellar/guide/faq/#is-this-the-mac-app-called-mailcellar)).

@@ -81,7 +81,7 @@ Google Cloud project or an app password. It has no mail client of its own
 (`show` prints one message; export a maildir or an mbox to browse in one),
 doesn't run on Windows, and is one person's backup, not an organisation's
 archive
-([how it compares](guide/troubleshooting.md#how-does-it-compare-with-other-tools)).
+([how it compares](guide/faq.md#how-does-it-compare-with-other-tools)).
 
 ## Where to start
 
