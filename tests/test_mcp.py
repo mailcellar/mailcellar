@@ -18,6 +18,7 @@ from mailcellar.backup import commands, sidecar
 from mailcellar.mcp import protocol, tools
 from mailcellar.mcp.cli import serve
 from mailcellar.search import db, index
+from mailcellar.search.query import to_fts
 
 T0 = 1_700_006_400_000  # 2023-11-15 00:00 UTC
 OTHER = "other@example.org"
@@ -135,7 +136,7 @@ def test_an_account_is_named_by_its_address_or_a_unique_part():
 def test_search_s_arguments_are_checked_for_the_model_to_correct():
     accounts = (ACCOUNT, OTHER)
     got = tools.search_request({"query": "invoice", "after": "6m", "limit": 5}, accounts, NOW)
-    assert got.match == '"invoice"' and got.accounts == accounts and got.limit == 5
+    assert to_fts(got.query) == '"invoice"' and got.accounts == accounts and got.limit == 5
     assert got.after_ms == int(datetime(2026, 6, 1, tzinfo=UTC).timestamp() * 1000)
     got = tools.search_request({"query": "x", "accounts": ["other"]}, accounts, NOW)
     assert got.accounts == (OTHER,) and got.limit == tools.DEFAULT_LIMIT
@@ -244,6 +245,7 @@ def test_search_finds_mail_with_search_s_fields_and_says_what_it_misses(data):
     assert hit["account"] == ACCOUNT and hit["subject"] == "Old contract"
     assert hit["offloaded"] == {"rule": "old work", "batch": BATCH}
     assert hit["path"] == str(data / ACCOUNT / "2023/11/15/m2.eml")
+    assert hit["snippet"] == "The signed copy of the invoice."
     assert "m4" not in {r["id"] for r in got["results"]}
     fresh = {f["account"]: f["not_indexed"] for f in got["index"]}
     assert fresh == {ACCOUNT: 1, OTHER: 0}

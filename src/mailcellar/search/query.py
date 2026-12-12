@@ -19,11 +19,13 @@ import json
 import logging
 import re
 import sqlite3
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from mailcellar.backup import sidecar
+from mailcellar.search import index
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +35,8 @@ ORDERS = ("date", "relevance")  # newest first; best matches first
 # recipients, subject, body. A match in the subject or sender counts most.
 WEIGHTS = (5.0, 2.0, 8.0, 1.0)
 _TERM_RE = re.compile(r'(-?)(?:(from|to|subject):)?("[^"]*"?|[^\s"]+)', re.I)
+_WORD_RE = re.compile(r"[^\W_]+")  # what unicode61 counts as a word, near enough
+SNIPPET_WIDTH = 160  # characters of a result's body shown around the words found
 
 
 class QueryError(ValueError):
@@ -122,6 +126,88 @@ def fts_query(query: str) -> str:
     return to_fts(parse(query))
 
 
+# ── snippets ─────────────────────────────────────────────────────────────────
+
+
+def fold(word: str) -> str:
+    """A word as the index's tokenizer (unicode61 remove_diacritics 2) compares it."""
+    decomposed = unicodedata.normalize("NFKD", word)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+
+
+def tokens(text: str) -> list[tuple[str, int, int]]:
+    """The words of a text, folded, with where each starts and ends in it."""
+    return [(fold(m.group()), m.start(), m.end()) for m in _WORD_RE.finditer(text)]
+
+
+def _matches(words: list[str], phrase: Phrase) -> list[int]:
+    """Where in words a phrase starts: its words consecutive, the last a prefix for word*."""
+    want = [w for w, _, _ in tokens(phrase.text)]
+    if not want:
+        return []
+    n, out = len(want), []
+    for i in range(len(words) - n + 1):
+        if words[i : i + n - 1] == want[:-1] and (
+            words[i + n - 1].startswith(want[-1]) if phrase.prefix else words[i + n - 1] == want[-1]
+        ):
+            out.append(i)
+    return out
+
+
+def _cut(text: str, start: int, end: int, keep: tuple[int, int] | None = None) -> str:
+    """
+    text[start:end], its ends moved to word boundaries where that keeps
+    text[keep[0]:keep[1]], with "…" for what was dropped.
+    """
+    first, last = keep or (end, start)
+    if start > 0 and not text[start - 1].isspace():
+        space = text.find(" ", start, first)
+        start = space + 1 if space != -1 else start
+    if end < len(text) and not text[end].isspace():
+        space = text.rfind(" ", max(start, last), end)
+        end = space if space != -1 else end
+    body = " ".join(text[start:end].split())
+    return ("…" if start > 0 else "") + body + ("…" if end < len(text) else "")
+
+
+def snippet(text: str, query: Query, width: int = SNIPPET_WIDTH) -> str:
+    """
+    The part of a body, about width characters, that holds the most of the
+    query's words, phrases whole: plain text, "…" where text was cut. Words
+    limited to from:, to: or subject:, and words left out, don't count. The
+    opening when none is found. Pure.
+    """
+    text = " ".join(text.split())
+    if len(text) <= width:
+        return text
+    found = tokens(text)
+    words = [w for w, _, _ in found]
+    hits: list[tuple[int, int, int]] = []  # (start, end, term) in text
+    phrases = [p for g in query.groups for p in g if not p.column]
+    for term, phrase in enumerate(phrases):
+        n = max(len(tokens(phrase.text)), 1)
+        hits += [(found[i][1], found[i + n - 1][2], term) for i in _matches(words, phrase)]
+    if not hits:
+        return _cut(text, 0, width)
+    hits.sort()
+    best, best_count = (hits[0][0], hits[0][1]), 0
+    counts: dict[int, int] = {}
+    lo = 0
+    for _start, end, term in hits:  # the window ends with this hit; drop those it can't hold
+        counts[term] = counts.get(term, 0) + 1
+        while end - hits[lo][0] > width:
+            counts[hits[lo][2]] -= 1
+            if not counts[hits[lo][2]]:
+                del counts[hits[lo][2]]
+            lo += 1
+        if len(counts) > best_count:
+            best, best_count = (hits[lo][0], end), len(counts)
+    first, last = best
+    lead = max(0, (width - (last - first)) // 3)  # some text before the first word found
+    start = max(0, min(first - lead, len(text) - width))
+    return _cut(text, start, min(len(text), start + width), best)
+
+
 @dataclass(frozen=True)
 class Hit:
     account: str
@@ -170,15 +256,18 @@ def _path(hit: Hit, folder: Path | None) -> Path:
     return folder / hit.path if folder else Path(hit.path)
 
 
-def render(hit: Hit, folder: Path | None, offload: Offload | None) -> list[str]:
+def render(
+    hit: Hit, folder: Path | None, offload: Offload | None, snippet: str | None = None
+) -> list[str]:
     """
-    A result's lines: date and sender; subject; file; how to read it; if
-    offloaded, how to restore it.
+    A result's lines: date and sender; subject; the snippet, if given; file;
+    how to read it; if offloaded, how to restore it.
     """
     date, path = _date(hit), _path(hit, folder)
     lines = [
         f"{date}  {hit.sender or '(no sender)'}",
         f"            {hit.subject or '(no subject)'}",
+        *([f"            {snippet}"] if snippet else []),
         f"            {path}",
         f"            read it with: mailcellar show {hit.account} {hit.gmail_id}",
     ]
@@ -190,11 +279,13 @@ def render(hit: Hit, folder: Path | None, offload: Offload | None) -> list[str]:
     return lines
 
 
-def render_tsv(hit: Hit, folder: Path | None, offload: Offload | None) -> str:
+def render_tsv(
+    hit: Hit, folder: Path | None, offload: Offload | None, snippet: str | None = None
+) -> str:
     """
     A result as one tab-separated line: date, sender, subject, account, Gmail
-    ID, file, offload rule, offload batch (both empty if not offloaded). Tabs
-    and line breaks in the sender and subject become spaces.
+    ID, file, offload rule, offload batch (both empty if not offloaded),
+    snippet. Tabs and line breaks in the sender and subject become spaces.
     """
     fields = [
         _date(hit),
@@ -205,13 +296,16 @@ def render_tsv(hit: Hit, folder: Path | None, offload: Offload | None) -> str:
         str(_path(hit, folder)),
         offload.rule if offload else "",
         offload.batch if offload else "",
+        snippet or "",  # whitespace already collapsed
     ]
     return "\t".join(fields)
 
 
-def hit_fields(hit: Hit, folder: Path | None, offload: Offload | None) -> dict:
+def hit_fields(
+    hit: Hit, folder: Path | None, offload: Offload | None, snippet: str | None = None
+) -> dict:
     """A result's fields for JSON: those of render_tsv()."""
-    return {
+    fields = {
         "date": _date(hit),
         "sender": hit.sender,
         "subject": hit.subject,
@@ -220,11 +314,16 @@ def hit_fields(hit: Hit, folder: Path | None, offload: Offload | None) -> dict:
         "path": str(_path(hit, folder)),
         "offloaded": {"rule": offload.rule, "batch": offload.batch} if offload else None,
     }
+    if snippet is not None:
+        fields["snippet"] = snippet
+    return fields
 
 
-def render_json(hit: Hit, folder: Path | None, offload: Offload | None) -> str:
+def render_json(
+    hit: Hit, folder: Path | None, offload: Offload | None, snippet: str | None = None
+) -> str:
     """A result as one JSON object on one line (hit_fields)."""
-    return json.dumps(hit_fields(hit, folder, offload), ensure_ascii=False)
+    return json.dumps(hit_fields(hit, folder, offload, snippet), ensure_ascii=False)
 
 
 # ── reading ──────────────────────────────────────────────────────────────────
@@ -280,3 +379,17 @@ def read_offloads(folder: Path, account: str) -> dict[tuple[str, str], Offload]:
         return {}
     finally:
         con.close()
+
+
+def read_snippet(hit: Hit, folder: Path, query: Query) -> str:
+    """
+    A result's snippet, from its .eml: the body as the index holds it. ""
+    and a warning when the file can't be read.
+    """
+    path = folder / hit.path
+    try:
+        body = index.document(path.read_bytes()).body
+    except Exception as exc:  # a damaged message mustn't fail the search
+        logger.warning(f"Cannot read {path} for a snippet: {exc}")
+        return ""
+    return snippet(body, query)

@@ -34,6 +34,12 @@ matches equally well comes newest first. It helps most with a broad query,
 whose best match may not be among the newest 50. `--sort date`, newest
 first, is the default.
 
+`--snippets` adds a line under each subject: about 160 characters of the
+body around the words found, with "…" where text was cut. When the words
+were found only in the sender, recipients or subject, it shows the body's
+opening. Each snippet reads that result's `.eml` file, so a long `--limit`
+takes longer. `--format tsv` and `json` always have it.
+
 ## Output for scripts and pickers
 
 `--format tsv` prints one tab-separated line per result, and `--format json`
@@ -52,9 +58,10 @@ exit status, `--limit` and the filters are the same as for the default
 | 6 | path of the `.eml` file | `path` |
 | 7 | offload rule, empty if not offloaded | `offloaded`: `null`, or `{"rule": …, "batch": …}` |
 | 8 | offload batch, likewise | |
+| 9 | snippet of the body, as `--snippets` shows it; empty if the file can't be read | `snippet` |
 
 In `tsv`, tabs and line breaks in the sender and subject become spaces; in
-`json` they are kept, escaped. The readable columns come first so a picker
+`json` they are kept, escaped. A snippet is on one line in both. The readable columns come first so a picker
 can show the whole line, and `cut -f` takes what a script needs from the
 end. The account and ID are what `restore ACCOUNT --id` and
 `export ACCOUNT --id` take, offloaded or not. A recipe with fzf is in

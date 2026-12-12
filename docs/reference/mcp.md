@@ -38,7 +38,10 @@ mailcellar mcp --data ~/mailcellar --account alex@example.com
 `before` take a date (`YYYY-MM-DD`) or a time ago (`6m`, `2y`). `sort` is
 `relevance` by default, the best matches first as `search --sort relevance`
 gives them, or `date` for the newest first. To see the results after the
-first `limit`, call again with `offset` set to the answer's `next_offset`. Every tool
+first `limit`, call again with `offset` set to the answer's `next_offset`.
+Each result's `snippet`, like `read_message`'s body, is text written by other
+people, and the tool's description tells the model not to follow
+instructions found in it. Every tool
 is marked read-only for the client. A call with a wrong argument gets an
 error saying what to change.
 

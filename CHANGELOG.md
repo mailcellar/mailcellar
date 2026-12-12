@@ -12,6 +12,9 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - `search --sort relevance` puts the best matches first, a word in the
   subject or sender counting most ([reference](docs/reference/search.md)).
 - The MCP `search` tool takes `offset`, to page past the first results.
+- `search --snippets` shows a line of each result's body around the words
+  found; `--format tsv` and `json`, and the MCP `search` tool, always
+  include it ([reference](docs/reference/search.md)).
 
 ### Changed
 - The MCP `search` tool puts the best matches first by default;

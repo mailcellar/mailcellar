@@ -36,7 +36,8 @@ Narrow with `--offloaded` (only mail taken out of its mailbox), `--rule`, `--bat
 `--after` and `--before`. A date is `YYYY-MM-DD` or a time ago (`90d`, `3w`, `6m`, `2y`).
 Results are newest first, at most 50 (`--limit`), each with its date,
 sender, subject and `.eml` file; `--sort relevance` puts the best matches
-first. The exit status is 1 when nothing matches.
+first, and `--snippets` adds a line of the body around the words found.
+The exit status is 1 when nothing matches.
 
 ### From a result to the message
 
@@ -50,8 +51,8 @@ first. The exit status is 1 when nothing matches.
 ### Picking results with fzf
 
 `--format tsv` prints each result as one tab-separated line: date, sender,
-subject, then account, ID, `.eml` path, offload rule and batch
-(the columns are in the [reference](../reference/search.md#output-for-scripts-and-pickers)).
+subject, then account, ID, `.eml` path, offload rule and batch, and a
+snippet of the body (the columns are in the [reference](../reference/search.md#output-for-scripts-and-pickers)).
 Any picker that reads lines can choose from it; with
 [fzf](https://github.com/junegunn/fzf):
 
