@@ -42,23 +42,42 @@ class QueryError(ValueError):
 # ── decisions ────────────────────────────────────────────────────────────────
 
 
-def _phrase(value: str, column: str) -> str | None:
-    """One word or quoted phrase as an FTS5 phrase; None if it has no letters or digits."""
+@dataclass(frozen=True)
+class Phrase:
+    """One word or quoted phrase of a query."""
+
+    text: str  # as written, quotes and a trailing * removed
+    column: str = ""  # an indexed column it is limited to; "" for any
+    prefix: bool = False  # word*: matches the start of words
+
+
+@dataclass(frozen=True)
+class Query:
+    """
+    A parsed query: every group must match, any phrase within a group will
+    do (OR), and none of the excluded phrases may.
+    """
+
+    groups: tuple[tuple[Phrase, ...], ...]
+    excluded: tuple[Phrase, ...] = ()
+
+
+def _phrase(value: str, column: str) -> Phrase | None:
+    """One word or quoted phrase; None if it has no letters or digits."""
     quoted = value.startswith('"')
     inner = value.strip('"')
     prefix = not quoted and len(inner) > 1 and inner.endswith("*")
     inner = inner.rstrip("*") if prefix else inner
     if not re.search(r"\w", inner):
         return None
-    phrase = '"' + inner.replace('"', '""') + '"' + (" *" if prefix else "")
-    return f"{column} : {phrase}" if column else phrase
+    return Phrase(inner, column, prefix)
 
 
-def fts_query(query: str) -> str:
-    """The FTS5 MATCH expression for a query (see the module docstring). Raises QueryError."""
+def parse(query: str) -> Query:
+    """A query's phrases (see the module docstring). Raises QueryError."""
     query = query.replace("\x00", " ")  # FTS5 reads a NUL as the end of the query
-    groups: list[list[str]] = []  # every group must match; any phrase within one will do
-    excluded: list[str] = []
+    groups: list[list[Phrase]] = []
+    excluded: list[Phrase] = []
     join = False
     for m in _TERM_RE.finditer(query):
         negated, field, value = m.groups()
@@ -81,10 +100,26 @@ def fts_query(query: str) -> str:
             'say what to look for: a word, a "phrase", or from:, to: or subject: and a word'
             + (" (a query can't only leave words out)" if excluded else "")
         )
+    return Query(tuple(tuple(g) for g in groups), tuple(excluded))
+
+
+def _fts_phrase(phrase: Phrase) -> str:
+    quoted = '"' + phrase.text.replace('"', '""') + '"' + (" *" if phrase.prefix else "")
+    return f"{phrase.column} : {quoted}" if phrase.column else quoted
+
+
+def to_fts(query: Query) -> str:
+    """The FTS5 MATCH expression for a parsed query."""
+    groups = [[_fts_phrase(p) for p in g] for g in query.groups]
     expr = " AND ".join(g[0] if len(g) == 1 else "(" + " OR ".join(g) + ")" for g in groups)
-    if excluded:
-        expr = f"({expr}) NOT ({' OR '.join(excluded)})"
+    if query.excluded:
+        expr = f"({expr}) NOT ({' OR '.join(_fts_phrase(p) for p in query.excluded)})"
     return expr
+
+
+def fts_query(query: str) -> str:
+    """The FTS5 MATCH expression for a query (see the module docstring). Raises QueryError."""
+    return to_fts(parse(query))
 
 
 @dataclass(frozen=True)
