@@ -3,7 +3,8 @@
 mailcellar: Gmail backups, with verify and scheduling (`backup/`),
 account setup (`setup/`), deduplication (`dedup/`), offloading old mail out
 of Gmail (`offload/`) and back, with export (`restore/`), legal holds
-(`hold/`), search (`search/`), and reports (`report/`) for the configured
+(`hold/`), search (`search/`), reading a message or thread (`show/`), a
+read-only MCP server (`mcp/`), and reports (`report/`) for the configured
 accounts, all in one package, `src/mailcellar/`, behind one `mailcellar`
 command (`cli.py`).
 Read [docs/architecture.md](docs/architecture.md) first.
