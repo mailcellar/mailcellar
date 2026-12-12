@@ -87,6 +87,7 @@ exit status, `--limit` and the filters are the same as for the default
 | 7 | offload rule, empty if not offloaded | `offloaded`: `null`, or `{"rule": …, "batch": …}` |
 | 8 | offload batch, likewise | |
 | 9 | snippet of the body, as `--snippets` shows it; empty if the file can't be read | `snippet` |
+| | | `thread_id`: its thread, as [`show --thread`](#reading-a-thread) reads it; `null` if `meta.sqlite` records none |
 
 In `tsv`, tabs and line breaks in the sender and subject become spaces; in
 `json` they are kept, escaped. A snippet is on one line in both. The readable columns come first so a picker
@@ -148,3 +149,40 @@ can read. It refuses a file that exists and a path inside the backup.
 `show` exits with an error for an ID the backup has no file for, and says
 why: the message was forgotten from the backup (and when), its file is
 missing (run `mailcellar verify`), or the backup has no such ID.
+
+## Reading a thread
+
+`show ACCOUNT ID --thread` prints the conversation the message is in,
+oldest first, each message as `show` prints it. The thread is the one
+`meta.sqlite` records: Gmail's thread for a Gmail API account, and for an
+IMAP account the one mailcellar works out from the References and
+In-Reply-To headers, since IMAP gives none. A thread is one account's, so
+a conversation backed up in two accounts is two threads. Run
+[`meta`](backup.md) first if the message is new.
+
+```bash
+mailcellar show alex@example.com 18c2f0a1b2c3d4e5 --thread
+mailcellar show alex@example.com 18c2f0a1b2c3d4e5 --thread --format json
+```
+
+With `--max-chars N`, or `--format json` and its default of 20,000, the
+bodies share the N: each is cut to an even share, and a short body leaves
+what it doesn't use to the long ones. No body is cut below 1,000
+characters for the sake of the others; when the thread is too long for
+that, `show` prints the message you asked for, the first and the newest
+that fit, and lists the IDs it left out. Replies keep their quoted text.
+
+A message whose file is missing from the backup is counted, with the
+reason, but not shown (run [`verify`](backup.md#verify)); mail forgotten from the
+backup has left `meta.sqlite` too, so it is no longer part of the thread.
+A message `meta.sqlite` records
+no thread for, because it was gone from its mailbox before `meta`
+recorded one, or isn't in `meta.sqlite` yet, is shown on its own, saying
+so.
+
+`--thread --format json` prints one object: `account`, `thread_id`
+(`null` for a message shown on its own), `messages` (how many the thread
+has), `shown`, `thread` (the messages shown, oldest first, each as
+`--format json` gives one), `left_out` (the IDs not shown, oldest first),
+`missing` (each with `id` and `why`), and a `note` when any of those
+applies. `--part` reads one message, so it doesn't go with `--thread`.

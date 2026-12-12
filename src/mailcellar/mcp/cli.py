@@ -2,7 +2,7 @@
 Command line for mailcellar mcp: a Model Context Protocol server over the
 backups, on stdio, for an AI client such as Claude Code or Claude Desktop
 to start. Its tools list the accounts, search the mail (offloaded mail
-included) and read one message. It only reads: no tool changes, sends or
+included) and read one message or thread. It only reads: no tool changes, sends or
 deletes anything, it never updates the search index, and it reaches no
 mailbox and no token.
 
@@ -58,8 +58,8 @@ def main(argv=None, prog: str | None = None) -> int:
         prog=prog or "mailcellar mcp",
         description="Serve the backups to an AI client over the Model Context Protocol (stdio): "
         "tools to list the accounts, search the mail, offloaded mail included, and read one "
-        "message. Read-only: it changes nothing, never updates the search index, and reaches "
-        "no mailbox and no token. The client starts it; it isn't run by hand.",
+        "message or thread. Read-only: it changes nothing, never updates the search index, "
+        "and reaches no mailbox and no token. The client starts it; it isn't run by hand.",
     )
     p.add_argument(
         "--data",
@@ -80,8 +80,8 @@ def main(argv=None, prog: str | None = None) -> int:
         type=int,
         default=JSON_MAX_CHARS,
         metavar="N",
-        help=f"Cut a message's body at N characters, and let no call ask for more; 0 for no cut "
-        f"(default {JSON_MAX_CHARS:,})",
+        help=f"Cut a message's body at N characters, and let no call ask for more; a thread's "
+        f"bodies share the N; 0 for no cut (default {JSON_MAX_CHARS:,})",
     )
     args = p.parse_args(argv)
     if args.max_chars < 0:

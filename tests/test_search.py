@@ -432,8 +432,10 @@ def test_a_json_result_is_one_object_on_one_line(tmp_path):
         "id": "m2",
         "path": str(tmp_path / "2023/11/15/m2.eml"),
         "offloaded": {"rule": "old work", "batch": BATCH},
+        "thread_id": None,
     }
     assert json.loads(render_json(hit("m1"), tmp_path, None))["offloaded"] is None
+    assert json.loads(render_json(hit("m1"), tmp_path, None, "", "t-1"))["thread_id"] == "t-1"
     with_snippet = json.loads(render_json(hit("m1"), tmp_path, None, "the words"))
     assert with_snippet["snippet"] == "the words"
 
@@ -610,6 +612,7 @@ def test_tsv_and_json_print_only_results_on_stdout(backup, capsys):
     assert search("invoice", "--format", "json", "--limit", "1") == 0
     out, err = capsys.readouterr()
     assert [json.loads(line)["id"] for line in out.splitlines()] == ["m3"]
+    assert json.loads(out)["thread_id"] == "t-m3"  # as meta.sqlite records it
     assert "showing the newest 1" in err
 
     assert search("nonexistentword", "--format", "tsv") == 1

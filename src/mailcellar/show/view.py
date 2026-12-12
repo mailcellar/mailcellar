@@ -12,7 +12,7 @@ is fetched: links stay text and images aren't loaded.
 
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -208,20 +208,19 @@ def view(stored: Stored, max_chars: int = 0) -> MessageView:
         if msg[name] is not None
     )
     body = body_of(msg)
-    truncated = 0 < max_chars < len(body)
     date = (
         datetime.fromtimestamp(stored.internal_date / 1000, UTC).strftime("%Y-%m-%d")
         if stored.internal_date is not None
         else ""
     )
-    return MessageView(
+    whole = MessageView(
         stored.account,
         stored.gmail_id,
         stored.path,
         date,
         headers,
-        body[:max_chars] if truncated else body,
-        truncated,
+        body,
+        False,
         stored.labels,
         stored.offload,
         stored.hold,
@@ -230,6 +229,14 @@ def view(stored: Stored, max_chars: int = 0) -> MessageView:
             for a, _payload in attachment_parts(msg)
         ),
     )
+    return cut(whole, max_chars)
+
+
+def cut(v: MessageView, max_chars: int) -> MessageView:
+    """The view with its body cut at max_chars (0: not cut), `truncated` set if it was. Pure."""
+    if 0 < max_chars < len(v.body):
+        return replace(v, body=v.body[:max_chars], truncated=True)
+    return v
 
 
 def part_content(raw: bytes, index: int) -> bytes | None:
