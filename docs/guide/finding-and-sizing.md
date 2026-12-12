@@ -31,6 +31,7 @@ language is small:
 | `refund OR credit` | either word |
 | `-newsletter` | leave out mail containing it (put `--` before a query that starts with one) |
 | `invo*` | words starting with `invo` |
+| `label:receipts has:attachment` | mail with that label and an attachment: [operators](../reference/search.md#operators) need no words |
 
 Narrow with `--offloaded` (only mail taken out of its mailbox), `--rule`, `--batch`,
 `--after` and `--before`. A date is `YYYY-MM-DD` or a time ago (`90d`, `3w`, `6m`, `2y`).

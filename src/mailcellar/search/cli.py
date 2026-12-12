@@ -16,12 +16,13 @@ from mailcellar.backup.gyb import backup_account
 from mailcellar.paths import data_root
 from mailcellar.report.cli import parse_before, resolve_folders
 from mailcellar.report.db import AnalyticsError
-from mailcellar.search import db, index
+from mailcellar.search import db, filters, index
 from mailcellar.search.query import (
     ORDERS,
     Offload,
     QueryError,
     find,
+    fts_terms,
     keep,
     parse,
     read_offloads,
@@ -29,7 +30,6 @@ from mailcellar.search.query import (
     render,
     render_json,
     render_tsv,
-    to_fts,
 )
 
 logger = logging.getLogger(__name__)
@@ -44,8 +44,10 @@ def main(argv=None, prog: str | None = None) -> int:
         description="Find mail in the backups, offloaded mail included: by words in the "
         "sender, recipients, subject or body (not attachments). Words must all be found; "
         '"a phrase", from:, to: and subject: limit where, OR between two words takes either, '
-        "-word leaves a word out, and word* matches the start of words. Newest first, "
-        "or with --sort relevance the best matches first.",
+        "-word leaves a word out, and word* matches the start of words. Operators narrow by "
+        "what meta.sqlite records: label:NAME (a folder over IMAP), has:attachment, "
+        "filename:TEXT, cc:TEXT, list:TEXT and is:bulk, each left out with -; a query "
+        "can be operators alone. Newest first, or with --sort relevance the best matches first.",
     )
     p.add_argument(
         "query", help='What to look for, in quotes if more than one word: "invoice 2024"'
@@ -117,12 +119,25 @@ def main(argv=None, prog: str | None = None) -> int:
                 stats = index.update(con, folder)
                 if stats.errors:
                     logger.warning(f"{stats.account}: {stats.errors:,} messages could not be read")
-        hits = find(con, to_fts(query), list(by_account), after_ms, before_ms, args.sort)
+        match, exclude = fts_terms(query)
+        hits = find(con, match, list(by_account), after_ms, before_ms, args.sort, exclude)
 
     offloads: dict[tuple[str, str], Offload] = {}
     for account, folder in by_account.items():
         offloads |= read_offloads(folder, account)
     hits = keep(hits, offloads, args.offloaded, set(args.rule), set(args.batch))
+    try:
+        hits, unrecorded = filters.keep(
+            hits, query.filters, filters.read(by_account, query.filters)
+        )
+    except AnalyticsError as exc:
+        sys.exit(f"error: {exc}")
+    if unrecorded:
+        what = "message found isn't" if unrecorded == 1 else "messages found aren't"
+        logger.warning(
+            f"{unrecorded:,} {what} in meta.sqlite yet, so operators such as label: can't "
+            "see them; run mailcellar meta"
+        )
     # tsv and json keep stdout for results; what is said about them goes to stderr
     say = print if args.format == "text" else logger.info
     if not hits:
@@ -142,7 +157,7 @@ def main(argv=None, prog: str | None = None) -> int:
             print("\n".join(render(*found)))
         else:
             print(FORMATS[args.format](*found))
-    which = "best" if args.sort == "relevance" else "newest"
+    which = "best" if args.sort == "relevance" and query.groups else "newest"
     more = (
         f"; showing the {which} {len(shown):,} (--limit for more)" if len(shown) < len(hits) else ""
     )

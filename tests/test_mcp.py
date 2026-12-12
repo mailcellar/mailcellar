@@ -269,6 +269,20 @@ def test_search_puts_the_best_match_first_unless_asked_for_the_newest(data):
     assert got["sort"] == "date" and got["matches"] == 3
 
 
+def test_search_takes_operators_alone_newest_first_and_says_what_meta_lacks(data):
+    with closing(sidecar.open_meta(data / OTHER)) as con, con:
+        con.execute("DELETE FROM messages WHERE gmail_id = 'o1'")
+    got, failed = call(data, "search", {"query": "label:inbox"})
+    assert not failed and got["sort"] == "date"  # no words to rank by
+    assert sorted(r["id"] for r in got["results"]) == ["m1", "m2", "m3"]
+    assert got["not_in_meta"] == 1
+    assert "1 message found isn't in meta.sqlite yet" in got["note"]
+    got, _ = call(data, "search", {"query": "invoice -label:inbox"})
+    assert got["matches"] == 0
+    why, failed = call(data, "search", {"query": "label:a OR label:b"})
+    assert failed and "OR goes between words" in why
+
+
 def test_offset_pages_through_the_results_without_gaps_or_repeats(data):
     pages, offset = [], 0
     while offset is not None:

@@ -11,8 +11,9 @@ import pytest
 from fake_mailbox import ACCOUNT, FakeMailbox, raw_response
 from mailcellar import cli, gmailapi
 from mailcellar.backup import commands, gyb, sidecar
-from mailcellar.search import db, index
+from mailcellar.search import db, filters, index
 from mailcellar.search.query import (
+    Filter,
     Hit,
     Offload,
     Phrase,
@@ -21,6 +22,7 @@ from mailcellar.search.query import (
     find,
     fold,
     fts_query,
+    fts_terms,
     keep,
     parse,
     render,
@@ -122,6 +124,54 @@ def test_the_parsed_query_keeps_fields_prefixes_and_what_is_left_out():
         ),
         excluded=(Phrase("spam"),),
     )
+
+
+def test_operators_become_filters_not_words():
+    got = parse('invoice label:"Old Receipts" -has:attachment cc:Alex is:BULK')
+    assert got.groups == ((Phrase("invoice"),),)
+    assert got.filters == (
+        Filter("label", "old receipts"),
+        Filter("has", "attachment", negated=True),
+        Filter("cc", "alex"),
+        Filter("is", "bulk"),
+    )
+    assert fts_terms(got) == ('"invoice"', "")
+
+
+def test_a_query_can_be_operators_alone_and_still_leave_words_out():
+    got = parse("label:work -lunch -report*")
+    assert got.groups == () and got.filters == (Filter("label", "work"),)
+    assert fts_terms(got) == ("", '"lunch" OR "report" *')
+
+
+@pytest.mark.parametrize(
+    "query, message",
+    [
+        ("has:pdf", "has: takes attachment"),
+        ("is:read", "is: takes bulk"),
+        ('label:""', "label: needs something to look for"),
+        ("label:a OR label:b", "OR goes between words"),
+        ("invoice OR label:a", "OR goes between words"),
+        ("label:a OR invoice", "OR goes between words"),
+        ("-label:work", "can't only leave things out"),
+    ],
+)
+def test_operators_used_wrongly_are_refused(query, message):
+    with pytest.raises(QueryError, match=message):
+        parse(query)
+
+
+def test_filters_keep_what_each_holds_for_and_count_what_meta_lacks():
+    hits = [hit("m1"), hit("m2"), hit("m3")]
+    found = filters.Found(
+        recorded=frozenset({(ACCOUNT, "m1"), (ACCOUNT, "m2")}),
+        holds={("label", "work"): frozenset({(ACCOUNT, "m1")})},
+    )
+    ids = lambda kept: [h.gmail_id for h in kept[0]]  # noqa: E731
+    assert ids(filters.keep(hits, [Filter("label", "work")], found)) == ["m1"]
+    assert ids(filters.keep(hits, [Filter("label", "work", negated=True)], found)) == ["m2"]
+    assert filters.keep(hits, [Filter("label", "work")], found)[1] == 1  # m3
+    assert filters.keep(hits, [], found) == (hits, 0)
 
 
 # ── snippets ─────────────────────────────────────────────────────────────────
@@ -595,6 +645,64 @@ def test_a_message_that_cannot_be_read_has_no_snippet_and_the_search_goes_on(bac
     assert "m2.eml for a snippet" in err
 
 
+@pytest.fixture
+def described(tmp_path, monkeypatch):
+    """Four messages with what the operators look at; d4 isn't in meta.sqlite."""
+    monkeypatch.chdir(tmp_path)
+    statement = EmailMessage()
+    statement["From"], statement["To"] = "bank@example.org", "bob@example.com"
+    statement["Cc"], statement["Subject"] = "Carol Example <carol@example.net>", "Statement"
+    statement["Message-ID"] = "<statement@example.org>"
+    statement.set_content("Your statement is attached.")
+    statement.add_attachment(b"%PDF", maintype="application", subtype="pdf", filename="May.pdf")
+    news = EmailMessage()
+    news["From"], news["To"], news["Subject"] = "news@example.org", "bob@example.com", "News"
+    news["List-Id"], news["Message-ID"] = "Weekly <weekly.example.org>", "<news@example.org>"
+    news.set_content("This week's news.")
+    specs = {
+        "d1": (T0, statement.as_bytes(), ("INBOX", "Label_1")),
+        "d2": (T0 + DAY, news.as_bytes(), ("INBOX",)),
+        "d3": (T0 + 2 * DAY, eml("Lunch", "Lunch on Friday?"), ("Label_1",)),
+        "d4": (T0 + 3 * DAY, eml("Note", "A note about lunch."), ("Label_1",)),
+    }
+    messages = {g: raw_response(g, ms=ms, body=b, label_ids=ls) for g, (ms, b, ls) in specs.items()}
+    folder = tmp_path / "data" / ACCOUNT
+    commands.backup(FakeMailbox(messages), ACCOUNT, folder)
+    with closing(sidecar.open_meta(folder)) as con, con:
+        con.execute("DELETE FROM messages WHERE gmail_id = 'd4'")
+    monkeypatch.setattr(gmailapi, "load_credentials", lambda *a, **k: 1 / 0)
+    return folder
+
+
+def test_operators_narrow_by_what_meta_records(described, capsys):
+    cases = {
+        "has:attachment": ["d1"],
+        "filename:MAY": ["d1"],
+        "cc:carol": ["d1"],
+        "cc:example.net": ["d1"],
+        "list:weekly": ["d2"],
+        "is:bulk": ["d2"],
+        "label:work": ["d3", "d1"],  # Label_1's name
+        "label:inbox": ["d2", "d1"],
+        "label:inbox -label:work": ["d2"],
+        "lunch label:work": ["d3"],
+        "label:work -lunch": ["d1"],
+        "-is:bulk label:inbox": ["d1"],
+    }
+    for query, expected in cases.items():
+        search(query)
+        assert found(capsys) == expected, query
+
+
+def test_mail_meta_lacks_is_counted_not_matched(described, capsys):
+    assert search("label:work", "--sort", "relevance") == 0
+    out, err = capsys.readouterr()
+    assert "showing" not in out and "2 matches" in out
+    assert "1 message found isn't in meta.sqlite yet" in err
+    assert search("note") == 0  # without operators d4 is found as before
+    assert found(capsys) == ["d4"]
+
+
 def test_the_limit_shows_the_newest_and_says_how_many_more(backup, capsys):
     search("invoice", "--limit", "1")
     out = capsys.readouterr().out
@@ -693,7 +801,7 @@ def test_an_account_must_name_one_backup(backup, capsys):
 @pytest.mark.parametrize(
     "args, message",
     [
-        (["--", "-only"], "only leave words out"),
+        (["--", "-only"], "only leave things out"),
         (["x", "--after", "2024-01-02", "--before", "2024-01-01"], "earlier than --before"),
         (["x", "--before", "soon"], "give a date"),
         (["x", "--after", "0.5"], "--after '0.5': a number of years must be whole"),

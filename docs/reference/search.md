@@ -21,7 +21,34 @@ Every word must be found, whole and ignoring case and accents. A
 in that field (`from:example.org` finds a domain); `OR` between two words
 takes either; `-word` leaves out mail with that word (after `--` if the query
 starts with one); and `word*` matches words starting with it. Narrow with
-`--offloaded`, `--rule`, `--batch`, `--after` and `--before`.
+`--offloaded`, `--rule`, `--batch`, `--after` and `--before`, or with the
+operators below.
+
+## Operators
+
+Operators narrow by what the backup records about each message in
+`meta.sqlite`, rather than by its words:
+
+| Operator | Finds mail |
+| --- | --- |
+| `label:NAME` | with a label whose name contains NAME, ignoring case. Over IMAP, a folder, `starred` (flagged) or `unread` |
+| `has:attachment` | with an attachment (not an image shown in the body) |
+| `filename:TEXT` | with an attachment whose filename contains TEXT, such as `filename:pdf` |
+| `cc:TEXT` | with TEXT in a Cc address or name |
+| `list:TEXT` | from a mailing list whose List-Id contains TEXT |
+| `is:bulk` | with the bulk signals [`report bulk`](report.md#report-bulk) counts: a List-Id or List-Unsubscribe header, `Precedence: bulk`, or Gmail's Promotions, Updates or Forums category |
+
+Put `-` before an operator to leave its mail out (`-is:bulk`), and quote a
+value with spaces (`label:"old receipts"`). A query can be operators alone:
+`mailcellar search "has:attachment filename:pdf" --after 2023-01-01` lists
+every message with a PDF since 2023. Without words, `--sort relevance`
+has nothing to rank by, so results come newest first. `OR` works between
+words only.
+
+`to:` looks in every recipient, Cc included, as it is indexed; `cc:` looks
+only in Cc. Mail that `meta.sqlite` hasn't recorded yet can't match an
+operator, even one left out with `-`. A search with operators says how many
+such messages it found, and `mailcellar meta` records them.
 
 Results are newest first, at most 50 (`--limit`): the date, sender, subject
 and `.eml` file, the `mailcellar show` command that prints the message, and

@@ -15,6 +15,9 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - `search --snippets` shows a line of each result's body around the words
   found; `--format tsv` and `json`, and the MCP `search` tool, always
   include it ([reference](docs/reference/search.md)).
+- Search operators `label:`, `has:attachment`, `filename:`, `cc:`, `list:`
+  and `is:bulk`, which work without words too
+  ([reference](docs/reference/search.md#operators)).
 
 ### Changed
 - The MCP `search` tool puts the best matches first by default;
