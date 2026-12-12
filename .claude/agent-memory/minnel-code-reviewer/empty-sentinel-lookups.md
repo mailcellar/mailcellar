@@ -21,5 +21,6 @@ filters `sidecar.superseded_ids()` out of a lookup's result must also handle the
 being superseded. `members()` kept `asked` = an old restored ID, filtered it from `ids`, and
 showed the thread without it, silently; a thread of one gave "no thread T". `show OLD_ID`
 alone still loads it, so the ID is reachable. Probe: `record_restored(con, old, new, ...)`
-then ask by `old`. Probe tests run from the scratchpad with `tests/conftest.py` copied beside
-them and `PYTHONPATH=tests`; the Minnel bash guard blocks the literal text "DROP TABLE".
+then ask by `old`. Probe as a temporary test file in `tests/`, deleted afterwards: only
+`tests/conftest.py` pins the data root and config folder, and a project hook refuses pytest
+elsewhere. The Minnel bash guard blocks the literal text "DROP TABLE".
