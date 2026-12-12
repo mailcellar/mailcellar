@@ -19,12 +19,15 @@ from mailcellar.search.query import (
     Query,
     QueryError,
     find,
+    fold,
     fts_query,
     keep,
     parse,
     render,
     render_json,
     render_tsv,
+    snippet,
+    tokens,
 )
 
 DAY = 86_400_000
@@ -119,6 +122,60 @@ def test_the_parsed_query_keeps_fields_prefixes_and_what_is_left_out():
         ),
         excluded=(Phrase("spam"),),
     )
+
+
+# ── snippets ─────────────────────────────────────────────────────────────────
+
+FILLER = "Lorem ipsum dolor sit amet. " * 12
+
+
+def test_words_fold_as_the_index_folds_them():
+    assert fold("Café") == fold("CAFE") == "cafe"
+    assert fold("Ñandú") == "nandu"
+    assert [w for w, _, _ in tokens("re_sent: e-mail, Zürich!")] == [
+        "re",
+        "sent",
+        "e",
+        "mail",
+        "zurich",
+    ]
+
+
+def test_a_snippet_shows_the_words_found_cut_at_word_boundaries():
+    body = FILLER + "The invoice for the café is attached. " + FILLER
+    got = snippet(body, parse("invoice CAFE"), width=80)
+    assert "The invoice for the café is attached." in got
+    assert got.startswith("…") and got.endswith("…") and len(got) <= 82
+    assert all(word in body.split() for word in got.strip("…").split())  # whole words
+
+
+def test_a_snippet_prefers_the_window_holding_the_most_words():
+    body = "invoice alone here. " + FILLER + "the invoice and the receipt together. " + FILLER
+    assert "invoice and the receipt" in snippet(body, parse("invoice receipt"), width=80)
+
+
+def test_a_phrase_counts_only_when_its_words_are_together():
+    body = "pay later. " + FILLER + "the " + FILLER + "please pay the bill. " + FILLER
+    assert "please pay the bill" in snippet(body, parse('"pay the bill"'), width=60)
+    assert snippet(body, parse('"the pay"'), width=60).startswith("pay later.")
+
+
+def test_a_prefix_matches_the_start_of_words():
+    body = FILLER + "the reporting period ends. " + FILLER
+    assert "reporting period" in snippet(body, parse("report*"), width=60)
+    assert "reporting" not in snippet(body, parse("report"), width=60)
+
+
+def test_without_a_match_in_the_body_a_snippet_is_the_opening():
+    body = "Opening words of the message. " + FILLER + "invoice " + FILLER
+    for query in ("subject:invoice", "from:invoice", "nothing", "other -invoice"):
+        got = snippet(body, parse(query), width=40)
+        assert got.startswith("Opening words of the") and got.endswith("…")
+
+
+def test_a_short_body_is_the_whole_snippet_whitespace_collapsed():
+    assert snippet("Short\n\n  body", parse("body")) == "Short body"
+    assert snippet("", parse("body")) == ""
 
 
 # ── the indexed text ─────────────────────────────────────────────────────────
@@ -289,9 +346,10 @@ def test_a_tsv_result_is_one_line_readable_part_first(tmp_path):
         str(tmp_path / "2023/11/15/m2.eml"),
         "old work",
         BATCH,
+        "",
     ]
-    fields = render_tsv(hit("m1", sender=""), tmp_path, None).split("\t")
-    assert len(fields) == 8 and fields[1] == "" and fields[6:] == ["", ""]
+    fields = render_tsv(hit("m1", sender=""), tmp_path, None, "the words").split("\t")
+    assert len(fields) == 9 and fields[1] == "" and fields[6:] == ["", "", "the words"]
 
 
 def test_a_json_result_is_one_object_on_one_line(tmp_path):
@@ -307,6 +365,14 @@ def test_a_json_result_is_one_object_on_one_line(tmp_path):
         "offloaded": {"rule": "old work", "batch": BATCH},
     }
     assert json.loads(render_json(hit("m1"), tmp_path, None))["offloaded"] is None
+    with_snippet = json.loads(render_json(hit("m1"), tmp_path, None, "the words"))
+    assert with_snippet["snippet"] == "the words"
+
+
+def test_a_snippet_shows_as_a_line_under_the_subject(tmp_path):
+    lines = render(hit("m2"), tmp_path, None, "…pay the invoice…")
+    assert lines[2].strip() == "…pay the invoice…"
+    assert lines[3].strip() == str(tmp_path / "2023/11/15/m2.eml")
 
 
 # ── the command ──────────────────────────────────────────────────────────────
@@ -480,6 +546,35 @@ def test_tsv_and_json_print_only_results_on_stdout(backup, capsys):
     assert search("nonexistentword", "--format", "tsv") == 1
     out, err = capsys.readouterr()
     assert (out, err.strip()) == ("", "No matches.")
+
+
+def test_snippets_show_in_text_only_when_asked_and_always_in_tsv_and_json(backup, capsys):
+    search("invoice")
+    assert "Please pay the invoice." not in capsys.readouterr().out
+    search("invoice", "--snippets")
+    out = capsys.readouterr().out
+    assert "            Please pay the invoice." in out.splitlines()
+    assert "            Invoice offers, café" in out.splitlines()  # HTML read as text
+
+    search("invoice", "--format", "tsv")
+    rows = [line.split("\t") for line in capsys.readouterr().out.splitlines()]
+    assert [r[8] for r in rows] == ["Invoice offers, café", "Please pay the invoice."]
+    search("invoice", "--format", "json")
+    out = capsys.readouterr().out
+    assert [json.loads(line)["snippet"] for line in out.splitlines()][1] == (
+        "Please pay the invoice."
+    )
+
+
+def test_a_message_that_cannot_be_read_has_no_snippet_and_the_search_goes_on(backup, capsys):
+    search("invoice")  # build the index
+    capsys.readouterr()
+    next(backup.rglob("m2.eml")).unlink()
+    assert search("invoice", "--no-update", "--format", "tsv") == 0
+    out, err = capsys.readouterr()
+    rows = [line.split("\t") for line in out.splitlines()]
+    assert [(r[4], r[8]) for r in rows] == [("m3", "Invoice offers, café"), ("m2", "")]
+    assert "m2.eml for a snippet" in err
 
 
 def test_the_limit_shows_the_newest_and_says_how_many_more(backup, capsys):

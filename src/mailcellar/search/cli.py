@@ -22,12 +22,14 @@ from mailcellar.search.query import (
     Offload,
     QueryError,
     find,
-    fts_query,
     keep,
+    parse,
     read_offloads,
+    read_snippet,
     render,
     render_json,
     render_tsv,
+    to_fts,
 )
 
 logger = logging.getLogger(__name__)
@@ -79,6 +81,12 @@ def main(argv=None, prog: str | None = None) -> int:
         "subject or sender counting most",
     )
     p.add_argument(
+        "--snippets",
+        action="store_true",
+        help="Show a line of each result's body around the words found (tsv and json "
+        "always have it)",
+    )
+    p.add_argument(
         "--no-update",
         action="store_true",
         help="Search the index as it is, without first adding new mail to it",
@@ -92,7 +100,7 @@ def main(argv=None, prog: str | None = None) -> int:
     )
     args = p.parse_args(argv)
     try:
-        match = fts_query(args.query)
+        query = parse(args.query)
         before_ms, after_ms = parse_before(args.before), parse_before(args.after, "--after")
         folders = resolve_folders(args.accounts)
     except (QueryError, AnalyticsError) as exc:
@@ -109,7 +117,7 @@ def main(argv=None, prog: str | None = None) -> int:
                 stats = index.update(con, folder)
                 if stats.errors:
                     logger.warning(f"{stats.account}: {stats.errors:,} messages could not be read")
-        hits = find(con, match, list(by_account), after_ms, before_ms, args.sort)
+        hits = find(con, to_fts(query), list(by_account), after_ms, before_ms, args.sort)
 
     offloads: dict[tuple[str, str], Offload] = {}
     for account, folder in by_account.items():
@@ -121,8 +129,15 @@ def main(argv=None, prog: str | None = None) -> int:
         say("No matches.")
         return 1
     shown = hits[: max(args.limit, 0)]
+    snippets = args.snippets or args.format != "text"
     for hit in shown:
-        found = (hit, by_account.get(hit.account), offloads.get((hit.account, hit.gmail_id)))
+        folder = by_account[hit.account]
+        found = (
+            hit,
+            folder,
+            offloads.get((hit.account, hit.gmail_id)),
+            read_snippet(hit, folder, query) if snippets else None,
+        )
         if args.format == "text":
             print("\n".join(render(*found)))
         else:
