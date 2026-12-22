@@ -6,4 +6,5 @@
 - [Sidecar reading patterns](sidecar-reading-patterns.md) — raw s{i} tables vs open_sidecars views, MCP no-token test coverage, IMAP special folders
 - [Third-party terms in docs](third-party-terms-in-docs.md) — fetch the linked page; check the date and exceptions are on it
 - [Docs against code](docs-against-code.md) — absolute self-links the build skips, exit status lists, one claim on several pages, run recovery steps
-- [OAuth library fakes](oauth-library-fakes.md) — sign-in tests fake has_scopes; probe the real flow offline with a made-up token reply
+- [OAuth library fakes](oauth-library-fakes.md) — what the real libraries raise, which errors are still uncaught, how to probe offline
+- [Central error handling](central-error-handling.md) — a check before every command blocks ones that didn't need it; run old src with PYTHONPATH
