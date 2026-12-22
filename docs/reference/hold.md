@@ -72,9 +72,8 @@ status is 1.
 
 ### `hold list [ACCOUNT ...]`
 
-The holds in force, with how many messages each keeps now. A message under
-several holds counts only for the first of them, here and in what `hold add`
-prints; `hold show` and `report health` count each hold in full.
+The holds in force, with how many messages in the backup each keeps now. A
+message under several holds counts for each of them.
 
 | Option | What it does |
 | --- | --- |

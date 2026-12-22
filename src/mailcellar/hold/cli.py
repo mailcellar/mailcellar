@@ -88,8 +88,7 @@ def cmd_add(p: argparse.ArgumentParser, args) -> int:
             logger.error(str(exc))
             status = 1
             continue
-        held = holds.held(folder, hold.created_ms)
-        n = sum(1 for name in held.values() if name == hold.name)
+        n = len(holds.kept_by(c, holds.read_facts(folder)))
         print(f"{account}: hold {hold.name!r} placed; it keeps {n:,} messages now")
     print(f"  {describe(c)}" + (f" · until {args.until}" if args.until else ""))
     return status
@@ -121,11 +120,12 @@ def cmd_list(args) -> int:
     rows = []
     for folder in folders_for(args.accounts):
         account = backup_account(folder)
-        held = holds.held(folder, when)
-        for h in holds.read_holds(folder):
+        recorded = holds.read_holds(folder)
+        facts = holds.read_facts(folder) if any(h.active(when) for h in recorded) else []
+        for h in recorded:
             if not args.all and not h.active(when):
                 continue
-            n = sum(1 for name in held.values() if name == h.name) if h.active(when) else None
+            n = len(holds.kept_by(h.criteria, facts)) if h.active(when) else None
             rows.append(
                 (
                     h.name,
@@ -176,8 +176,8 @@ def cmd_show(args) -> int:
         print(f"  covers: {describe(h.criteria)}")
         if h.until_ms:
             print(f"  until:  {day(h.until_ms)}")
-        facts = [f for f in holds.read_facts(folder) if holds.covers(h.criteria, f)]
-        known = [f for f in facts if f.known]
+        facts = holds.read_facts(folder)
+        known = holds.kept_by(h.criteria, facts)
         if known:
             dates = sorted(f.internal_date for f in known if f.internal_date is not None)
             print(
@@ -192,7 +192,7 @@ def cmd_show(args) -> int:
                 f"  {len(gone):,} of them no longer in their mailbox, as far as the backup knows: "
                 "it holds the only copy"
             )
-        unknown = len(facts) - len(known)
+        unknown = sum(1 for f in facts if not f.known and holds.covers(h.criteria, f))
         if unknown:
             print(
                 f"  {unknown:,} forgotten messages it may cover (their addresses and labels "

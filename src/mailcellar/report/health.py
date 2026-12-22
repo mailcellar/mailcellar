@@ -289,7 +289,7 @@ def holds_table(folders: list[Path], now: int) -> Table:
             con.close()
         lapsed = last is None or now - last > HOLD_LAPSE_DAYS * DAY_MS
         for h in active:
-            covered = [f for f in facts if f.known and holds.covers(h.criteria, f)]
+            covered = holds.kept_by(h.criteria, facts)
             rows.append(
                 (
                     account,

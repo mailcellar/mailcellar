@@ -153,6 +153,53 @@ def test_add_list_show_release(backup, capsys):
     assert chain.check(folder, ACCOUNT).failures == ()
 
 
+def held_counts(out: str) -> dict[str, int]:
+    """Hold name → its "Held now" count, from hold list's output."""
+    rows = (line.split() for line in out.splitlines() if f" {ACCOUNT} " in line)
+    return {row[0]: int(row[-1]) for row in rows}
+
+
+def test_overlapping_holds_each_count_every_message_they_cover(backup, capsys):
+    _gmail, folder = backup
+    hold("add", "landlord", "--reason", "x", "--party", "@landlord.example")
+    capsys.readouterr()
+    hold("add", "everything", "--reason", "x", "--before", "2100-01-01")
+    assert "hold 'everything' placed; it keeps 3 messages now" in capsys.readouterr().out
+    hold("add", "one", "--reason", "x", "--id", "d1")
+    assert "hold 'one' placed; it keeps 1 messages now" in capsys.readouterr().out
+    assert hold("list") == 0
+    counts = held_counts(capsys.readouterr().out)
+    assert counts == {"landlord": 2, "everything": 3, "one": 1}
+    # The same count in hold show and report health.
+    for name, n in counts.items():
+        hold("show", name)
+        assert f"keeps {n} messages" in capsys.readouterr().out
+    rows = health.holds_table([folder], holds_now()).rows
+    assert {row[1]: row[5] for row in rows} == counts
+
+
+def test_a_hold_s_count_leaves_out_forgotten_mail_it_only_may_cover(backup, capsys):
+    _gmail, folder = backup
+    con = sidecar.open_meta(folder)
+    con.execute("DELETE FROM messages WHERE gmail_id = 'd1'")
+    columns = [c[1] for c in con.execute("PRAGMA table_info(forgotten)")]
+    row = {"gmail_id": "d1", "internal_date": 0}
+    con.execute(
+        f"INSERT INTO forgotten VALUES ({', '.join('?' * len(columns))})",
+        [row.get(c, 0) for c in columns],
+    )
+    con.commit()
+    con.close()
+    hold("add", "landlord", "--reason", "x", "--party", "@landlord.example")
+    assert "it keeps 1 messages now" in capsys.readouterr().out  # d2
+    assert "d1" in holds.held(folder, holds_now())  # still protected
+    hold("list")
+    assert held_counts(capsys.readouterr().out) == {"landlord": 1}
+    hold("show", "landlord")
+    out = capsys.readouterr().out
+    assert "keeps 1 messages" in out and "1 forgotten messages it may cover" in out
+
+
 def holds_now():
     from mailcellar.hold.cli import now_ms
 
