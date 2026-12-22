@@ -188,6 +188,35 @@ def test_a_command_that_writes_creates_the_data_root_owner_only(tmp_path, monkey
     assert data.stat().st_mode & 0o777 == 0o700
 
 
+def refused(parent):
+    parent.mkdir(mode=0o500)  # as /Volumes is, for a volume that isn't mounted
+    return parent / "Backup" / "mail"
+
+
+def dangling(parent):
+    parent.symlink_to(parent.with_name("gone"))
+    return parent
+
+
+def under_a_file(parent):
+    parent.write_text("")
+    return parent / "mail"
+
+
+@pytest.mark.parametrize("place", [refused, dangling, under_a_file])
+@pytest.mark.parametrize("command", ["backup", "search"])
+def test_a_data_root_that_can_t_be_created_is_an_error_not_a_traceback(
+    tmp_path, monkeypatch, place, command
+):
+    data = place(tmp_path / "place")
+    monkeypatch.setenv(DATA_ENV, str(data))
+    with pytest.raises(SystemExit) as stopped:
+        cli.main([command, "x"])
+    message = str(stopped.value)
+    assert message.startswith(f"error: can't create the data root {data}: ")
+    assert "check that it is mounted" in message and "mailcellar config" in message
+
+
 def test_an_existing_data_root_keeps_its_mode(tmp_path):
     data = tmp_path / "data"
     data.mkdir()
