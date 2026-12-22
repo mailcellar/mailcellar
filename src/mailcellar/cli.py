@@ -367,9 +367,12 @@ def configure_logging(level: int = logging.INFO) -> None:
 
 def _make_data_root() -> None:
     """Create the data root for a command that writes there, or exit saying why it can't be."""
-    from mailcellar.paths import data_root, make_data_root
+    from mailcellar.paths import SettingsError, data_root, make_data_root
 
-    data = data_root()
+    try:
+        data = data_root()
+    except SettingsError:
+        return  # main() reports it if the command itself needs the folder
     try:
         make_data_root(data)
     except OSError as exc:
