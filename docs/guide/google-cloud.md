@@ -174,8 +174,7 @@ browser (if it cannot, it prints the address to open). On the way:
    (`gmail.readonly`). **Tick it.** The box is unticked by default, and
    *Continue* with it unticked gives mailcellar nothing, so the next
    step fails with "Google did not grant gmail.readonly". If that happens,
-   delete the `token-readonly.json` it names, if there is one in the
-   account's folder, and run the command again.
+   run the command again and tick it.
 4. The browser shows "The authentication flow has completed". Return to the
    terminal; the backup starts.
 

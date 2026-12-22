@@ -9,19 +9,20 @@ mailcellar: one command for the Gmail backups and what is done with them.
   mailcellar schedule install | status | remove   run backups regularly, unattended
   mailcellar auth    [ACCOUNT ...] --scope readonly|modify [--renew]   authorise or renew access
   mailcellar dedup   index | match | plan | apply
-  mailcellar offload plan | apply       take old mail out of Gmail, keep it here
-  mailcellar forget  [ACCOUNT ...] --batch B | --rule R | --due | --empty | --undo RUN
-                     [--yes]   delete offloaded mail from the backup, held 30 days first
+  mailcellar offload plan | suggest | apply   take old mail out of its mailbox, keep it here
+  mailcellar forget  [ACCOUNT ...] --batch B | --rule R | --due | --deleted | --empty
+                     | --undo RUN [--yes]   delete mail its mailbox no longer has from
+                     the backup, held 30 days first
   mailcellar restore ACCOUNT --batch B | --rule R | --id G | --offloaded | --all
                      | --from-mbox F | --from-folder D
                      [--to ACCOUNT] [--yes]   put backed-up mail back into Gmail
-  mailcellar export  ACCOUNT <selection> --to FILE.mbox|FILE.zip   copy mail out, read-only
+  mailcellar export  ACCOUNT <selection> --to FILE.mbox|FILE.zip|DIR/   copy mail out, read-only
   mailcellar hold    add | list | show | release   legal holds: mail nothing may remove
   mailcellar search  QUERY [ACCOUNT ...] [--offloaded]   find mail in the backups
   mailcellar show    ACCOUNT ID [--thread] [--format json] [--part N --to FILE]   read mail
   mailcellar mcp     [--data DIR] [--account ACCOUNT ...]   serve the backups to an AI client
   mailcellar report  storage | bulk | volume | threads | labels | correspondents
-                     | health | senders
+                     | protections | health | senders
   mailcellar config  where the config and data live; each account's state
 
 backup, count and meta take every account in accounts.toml unless given

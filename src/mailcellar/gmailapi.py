@@ -542,9 +542,8 @@ def load_credentials(
         creds = flow.run_local_server(port=0, login_hint=account)
     if not creds.has_scopes([scope_url]):
         raise GmailError(
-            f"{account}: Google did not grant gmail.{scope}. On the consent "
-            "screen, tick the Gmail permission. Delete "
-            f"{token_path.name} and retry."
+            f"{account}: Google did not grant gmail.{scope}. Run the command again "
+            "and tick the Gmail permission on the consent screen."
         )
     if not keep:
         _held[(config_folder, scope)] = creds
