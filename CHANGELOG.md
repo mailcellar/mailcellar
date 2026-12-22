@@ -16,6 +16,12 @@ keep stable is in [What stays stable](docs/reference/stability.md).
   `offload apply` exit 0 even when some messages failed.
 
 ### Fixed
+- `backup`, and `restore` into the same account, no longer refuse the backup
+  of an IMAP account other than Gmail after its `meta.sqlite` was lost and
+  made again ([guide](docs/guide/recovery.md)).
+- An IMAP backup of Gmail made before Gmail's own message IDs were used is
+  refused after its `meta.sqlite` was lost too. Before, `backup` downloaded
+  every message again under another ID.
 - The recovery guide says how to replace a damaged `.eml` file, and that a
   lost `meta.sqlite` takes your legal holds with it
   ([guide](docs/guide/recovery.md)).

@@ -819,26 +819,79 @@ def read_imap_reviews(folder: Path) -> dict[str, dict[str, tuple[tuple[str, str]
 
 def provider(folder: Path) -> str:
     """
-    'imap' for a backup of an IMAP account, else 'gmail'. Opens meta.sqlite
-    read-only; raises MetaError if it can't be read, rather than guess.
+    'imap' for a backup of an IMAP account, else 'gmail'; where none is
+    recorded, by whose IDs the backup holds. Opens meta.sqlite read-only;
+    raises MetaError if it can't be read, rather than guess.
     """
-    return _read_state(folder, lambda con: get_state(con, "provider") or "gmail")
+    return _read_state(folder, lambda con: get_state(con, "provider") or held_id_kind(con, folder))
 
 
 def id_kind(folder: Path) -> str:
     """Whose message IDs the backup holds (held_id_kind), read as provider() reads."""
-    return _read_state(folder, held_id_kind)
+    return _read_state(folder, lambda con: held_id_kind(con, folder))
 
 
-def held_id_kind(con: sqlite3.Connection) -> str:
+def held_id_kind(con: sqlite3.Connection, folder: Path) -> str:
     """
-    Whose message IDs the backup holds: 'gmail' (the Gmail API's, or Gmail's
-    own over IMAP) or 'imap' (made from each message's headers). Recorded
-    since Gmail's own IDs were used over IMAP; before that, an IMAP backup's
-    were all made from headers.
+    Whose message IDs the backup in `folder` holds, `con` its meta.sqlite:
+    'gmail' (the Gmail API's, or Gmail's own over IMAP) or 'imap' (made from
+    each message's headers). Recorded since Gmail's own IDs were used over
+    IMAP; before that, an IMAP backup's were all made from headers. With
+    nothing recorded (gyb's backup, an old one of the Gmail API's, or a
+    meta.sqlite made again after it was lost), the messages say.
     """
-    kind = get_state(con, "id_kind")
-    return kind or ("imap" if get_state(con, "provider") == "imap" else "gmail")
+    if kind := get_state(con, "id_kind"):
+        return kind
+    if recorded := get_state(con, "provider"):
+        return "imap" if recorded == "imap" else "gmail"
+    return id_kind_by_messages(folder)
+
+
+ID_SAMPLE = 100  # messages id_kind_by_messages reads, at least, before it answers 'gmail'
+HEAD = 64 * 1024  # bytes: a message's headers
+
+
+def id_kind_by_messages(folder: Path) -> str:
+    """
+    Whose message IDs the backup holds, by its messages alone: 'imap' if any
+    of a sample spread over the backup has an ID made from the message
+    itself (imap.made_from), which Gmail's never are, else 'gmail'. Not by
+    how the account is set up, which may have changed since. Read-only;
+    raises MetaError if the index can't be read.
+    """
+    from mailcellar import imap
+    from mailcellar.backup import gyb
+
+    path = folder / gyb.DB_NAME
+    if not path.is_file():
+        return "gmail"
+    try:
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            rows = con.execute(
+                "SELECT uid, message_filename, message_internaldate "
+                "FROM uids NATURAL JOIN messages ORDER BY message_num"
+            ).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error as exc:
+        raise MetaError(f"{path} can't be read: {exc}") from None
+    inside = gyb.within(folder)
+    for msg_id, name, local_date in rows[:: max(1, len(rows) // ID_SAMPLE)]:
+        file = inside(name)
+        try:
+            if file is None:
+                continue
+            with file.open("rb") as fh:
+                raw = fh.read(HEAD)
+                if not imap.raw_message_id(raw):  # its ID is then its whole content's
+                    raw += fh.read()
+                size = os.fstat(fh.fileno()).st_size
+        except OSError:  # missing or unreadable: it says nothing
+            continue
+        if imap.made_from(msg_id, raw, size, local_date):
+            return "imap"
+    return "gmail"
 
 
 def record_provider(con: sqlite3.Connection, provider: str, id_kind: str) -> None:
@@ -858,10 +911,10 @@ def record_provider(con: sqlite3.Connection, provider: str, id_kind: str) -> Non
 
 
 def _read_state(folder: Path, read):
-    """read(con) on meta.sqlite opened read-only; 'gmail' with no meta.sqlite."""
+    """read(con) on meta.sqlite opened read-only; id_kind_by_messages with no meta.sqlite."""
     path = meta_path(folder)
     if not path.is_file():
-        return "gmail"
+        return id_kind_by_messages(folder)
     try:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:

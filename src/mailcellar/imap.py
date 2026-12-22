@@ -1711,6 +1711,32 @@ def appended_id(raw: bytes, internal_ms: int) -> str:
     return header_id(message_id, internal_ms - internal_ms % 1000, len(raw))
 
 
+# Every zone's offset from UTC, in seconds: quarter hours from -12:00 to +14:00.
+ZONE_OFFSETS = range(-12 * 3600, 14 * 3600 + 1, 900)
+
+
+def made_from(msg_id: str, raw: bytes, size: int, local_date: str) -> bool:
+    """
+    Whether a backed-up message's ID was made here, from the message itself:
+    from its Message-ID, date and size, or its content without a Message-ID.
+    Gmail's own IDs never are. `raw` may be only the start of a message that
+    has a Message-ID. The index gives the date as local time without its
+    zone (gyb.sqlite_internaldate), so each zone's offset is tried: the
+    backup may have been made in another. Pure.
+    """
+    message_id = raw_message_id(raw)
+    if not message_id:
+        return msg_id == content_id(raw)
+    try:
+        local = datetime.fromisoformat(local_date).replace(microsecond=0, tzinfo=UTC)
+    except ValueError:
+        return False
+    seconds = int(local.timestamp())
+    return any(
+        msg_id == header_id(message_id, (seconds - offset) * 1000, size) for offset in ZONE_OFFSETS
+    )
+
+
 def append_uid(data) -> int | None:
     """The UID an APPEND's answer names (UIDPLUS's APPENDUID), else None. Pure."""
     text = b" ".join(d for d in data if isinstance(d, bytes))

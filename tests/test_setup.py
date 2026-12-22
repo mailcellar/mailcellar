@@ -1,10 +1,12 @@
 import json
 import os
+from contextlib import closing
 
 import pytest
 
 from mailcellar import cli
 from mailcellar.setup import cli as setup
+from test_index import make_eml
 
 CLIENT = {
     "installed": {
@@ -279,6 +281,23 @@ def test_an_imap_backup_of_header_ids_isnt_moved_to_the_api(over_imap, download,
         cli.main(["setup", "alex@example.org", "--client", str(download)])
     assert not (over_imap / "client_secrets.json").exists() and signs_in == []
     assert (over_imap / "imap.toml").is_file()
+
+
+def test_header_ids_are_known_without_their_meta_when_moving_to_the_api(
+    over_imap, download, signs_in
+):
+    from mailcellar.backup import gyb
+    from mailcellar.imap import header_id
+    from mailcellar.paths import backup_folder
+
+    raw, ms = make_eml(msgid="<a@x>"), 1_784_256_265_000
+    folder = backup_folder("alex@example.org")
+    with closing(gyb.open_backup(folder, "alex@example.org")) as con:
+        gyb.add_copy(con, folder, header_id("<a@x>", ms, len(raw)), ms, ["INBOX"], raw)
+        con.commit()
+    with pytest.raises(SystemExit, match="IDs made from each message's headers"):
+        cli.main(["setup", "alex@example.org", "--client", str(download)])
+    assert (over_imap / "imap.toml").is_file() and signs_in == []
 
 
 def test_a_move_to_the_api_needs_the_sign_in(over_imap, download, signs_in):
