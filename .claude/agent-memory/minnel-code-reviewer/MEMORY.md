@@ -1,5 +1,5 @@
 - [Search tokenizer and windows](search-tokenizer-and-windows.md) — probe unicode61 folding via fts5vocab; test window code with a hit longer than the window
-- [Empty-sentinel lookups](empty-sentinel-lookups.md) — "" means unknown in meta.sqlite; provider is not ID kind; probe empty keys and superseded IDs
+- [Empty-sentinel lookups](empty-sentinel-lookups.md) — "" means unknown in meta.sqlite; provider is not ID kind; a label ID with no catalogue row escapes holds
 - [Guard hook review](guard-hook-review.md) — PreToolUse hooks: worktree cwd vs CLAUDE_PROJECT_DIR, shlex newline/heredoc, py3.9 fail-open
 - [MCP server promises](mcp-server-promises.md) — new MCP tool: untrusted-text warning, e2e module-load coverage, CLI defaults
 - [Interrupted multi-store ops](interrupted-multistore-ops.md) — forget/undo: probe a rerun after a crash between commits, and a selection where nothing moves

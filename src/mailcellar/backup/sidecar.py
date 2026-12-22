@@ -642,6 +642,20 @@ def replace_label_catalogue(con: sqlite3.Connection, labels: list[dict]) -> None
     )
 
 
+def add_to_label_catalogue(con: sqlite3.Connection, labels: list[dict]) -> None:
+    """
+    Store labels.list output beside what the catalogue has, for messages
+    indexed between backups: a hold on a label finds its messages by the
+    catalogue's names. The names the mailbox doesn't list now stay, as messages
+    already here may be held by them; the next backup replaces them
+    (replace_label_catalogue). No commit.
+    """
+    con.executemany(
+        "INSERT OR REPLACE INTO labels VALUES (?, ?, ?)",
+        ((label["id"], label["name"], label["type"]) for label in labels),
+    )
+
+
 def delete_messages(con: sqlite3.Connection, gmail_ids) -> None:
     """Delete messages' rows: moved out of the backup by forget. No commit."""
     ids = list(gmail_ids)
