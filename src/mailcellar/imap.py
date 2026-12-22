@@ -1718,18 +1718,18 @@ ZONE_OFFSETS = range(-12 * 3600, 14 * 3600 + 1, 900)
 def made_from(msg_id: str, raw: bytes, size: int, local_date: str) -> bool:
     """
     Whether a backed-up message's ID was made here, from the message itself:
-    from its Message-ID, date and size, or its content without a Message-ID.
-    Gmail's own IDs never are. `raw` may be only the start of a message that
-    has a Message-ID. The index gives the date as local time without its
-    zone (gyb.sqlite_internaldate), so each zone's offset is tried: the
-    backup may have been made in another. Pure.
+    from its Message-ID, date and size, or its content without a Message-ID
+    (collisions aside, as appended_id). Gmail's own IDs never are. `raw` may
+    be only the start of a message that has a Message-ID. The index gives the
+    date as local time without its zone (gyb.sqlite_internaldate), so each
+    zone's offset is tried: the backup may have been made in another. Pure.
     """
     message_id = raw_message_id(raw)
     if not message_id:
         return msg_id == content_id(raw)
     try:
         local = datetime.fromisoformat(local_date).replace(microsecond=0, tzinfo=UTC)
-    except ValueError:
+    except TypeError, ValueError:  # not text, or not a date: it says nothing
         return False
     seconds = int(local.timestamp())
     return any(

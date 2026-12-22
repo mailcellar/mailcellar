@@ -32,3 +32,12 @@ account. Now `id_kind_by_messages()` recomputes a sample of IDs from the `.eml` 
 still means "no ID could be recomputed", which a server reporting inexact sizes also gives. For
 any recovery step or code that creates meta.sqlite, probe it with the `server` fixture of
 `tests/test_imap_backup.py`: move meta.sqlite aside, run the step, then `backup` and `restore`.
+
+**Provider isn't ID kind (2026-12-22, checked at 2ad7acf).** Gmail over IMAP has provider `imap`
+but ID kind `gmail`. Restore's check of the backup it indexes into (`--to`, `--from-mbox`,
+`--from-folder`; now `mixing_problem()` in `restore/cli.py`) once compared providers, so it let
+Gmail's IDs into a backup of header IDs, then recorded it as `gmail`. In any guard, compare
+`sidecar.id_kind` with the signed-in mailbox's `id_kind`; probe with `as_gmail(server)` after a
+header-ID backup, with meta.sqlite kept (`set_state(id_kind=None)`) and lost. A restore's
+predicted IDs (`imap.appended_id`) don't get into a Gmail backup's index: `_index_new_ids` skips
+an ID `message_details` can't find.

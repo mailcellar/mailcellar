@@ -144,22 +144,22 @@ def source_ids(folder: Path) -> str:
         sys.exit(f"error: {exc}")
 
 
-def index_problem(account: str, folder: Path, provider: str) -> str:
+def indexed_ids(account: str, folder: Path) -> str:
     """
-    Why mail restored into `account` can't be indexed in its backup `folder`,
-    or "": a backup it had that isn't there (a volume not mounted), as backup
-    refuses it, a chain that isn't the one its anchor recorded, which the
-    index's link would be refused on after the upload, or one holding the
-    other provider's IDs, which the new ones would mix with. A first backup
-    of the account starts with what is restored.
+    Whose message IDs `folder`, `account`'s backup, holds (sidecar.id_kind), or
+    "" with no messages yet: a first backup starts with what is restored.
+    Exits if what is restored into the account can't be indexed there: a
+    backup it had that isn't there (a volume not mounted), as backup refuses
+    it, a chain that isn't the one its anchor recorded, which the index's
+    link would be refused on after the upload, or a sidecar that can't be read.
     """
     import sqlite3
 
     from mailcellar.backup import gyb
-    from mailcellar.backup.commands import provider_change, why_missing
+    from mailcellar.backup.commands import why_missing
 
     if problem := why_missing(account, folder) or chain.why_unanchored(folder, account):
-        return problem
+        sys.exit(f"error: {problem}")
     if not (folder / gyb.DB_NAME).is_file():
         return ""
     con = sqlite3.connect(f"file:{folder / gyb.DB_NAME}?mode=ro", uri=True)
@@ -167,11 +167,19 @@ def index_problem(account: str, folder: Path, provider: str) -> str:
         messages = con.execute("SELECT count(*) FROM uids").fetchone()[0]
     finally:
         con.close()
-    try:
-        held = sidecar.provider(folder)
-    except sidecar.MetaError as exc:
-        return str(exc)
-    return provider_change(account, folder, held, provider, messages)
+    return source_ids(folder) if messages else ""
+
+
+def mixing_problem(account: str, folder: Path, held: str, now: str) -> str:
+    """
+    Why mail restored into `account`, which gives `now`'s IDs, can't be
+    indexed in its backup `folder`, which holds `held`'s (indexed_ids), or
+    "": as backup refuses to mix them. Compares IDs, not providers: Gmail's
+    are the same through the API and over IMAP. Pure.
+    """
+    from mailcellar.backup.commands import provider_change
+
+    return provider_change(account, folder, held, now, 1) if held else ""
 
 
 def provider_of(config_folder: Path) -> str:
@@ -403,8 +411,10 @@ def main(argv=None, prog: str | None = None) -> int:
     mode = "restore" if args.yes else "dry-run"
     progress = logger.info
     target_folder = backup_folder(target) if other else None
-    if other and (problem := index_problem(target, target_folder, provider_of(target_config))):
-        sys.exit(f"error: {problem}")
+    held = indexed_ids(target, target_folder) if other else ""
+    if provider_of(target_config) == "gmail":  # known without signing in
+        if problem := mixing_problem(target, target_folder, held, "gmail"):
+            sys.exit(f"error: {problem}")
     if not other and (problem := chain.why_unanchored(folder, account)):
         sys.exit(f"error: {problem}")  # what is uploaded is indexed here
     try:
@@ -418,6 +428,8 @@ def main(argv=None, prog: str | None = None) -> int:
         ) as gmail:
             if not other and (problem := same_account_problem(source, gmail.id_kind)):
                 sys.exit(f"error: {problem}")  # an IMAP server says once signed in
+            if problem := mixing_problem(target, target_folder, held, gmail.id_kind):
+                sys.exit(f"error: {problem}")
             decisions = plan(
                 gmail,
                 cands,
@@ -512,8 +524,10 @@ def restore_from_elsewhere(p: argparse.ArgumentParser, args, narrowing: Narrowin
         sys.exit("Nothing to do: no matching messages.")
 
     target_folder = backup_folder(target)  # where what is uploaded is indexed
-    if problem := index_problem(target, target_folder, provider_of(target_config)):
-        sys.exit(f"error: {problem}")
+    held = indexed_ids(target, target_folder)
+    if provider_of(target_config) == "gmail":  # known without signing in
+        if problem := mixing_problem(target, target_folder, held, "gmail"):
+            sys.exit(f"error: {problem}")
     mode = "restore" if args.yes else "dry-run"
     progress = logger.info
     try:
@@ -525,6 +539,8 @@ def restore_from_elsewhere(p: argparse.ArgumentParser, args, narrowing: Narrowin
                 folder=target_folder,  # an IMAP account's map, and where mail lived
             )
         ) as gmail:
+            if problem := mixing_problem(target, target_folder, held, gmail.id_kind):
+                sys.exit(f"error: {problem}")  # an IMAP server says once signed in
             decisions = plan(
                 gmail,
                 cands,

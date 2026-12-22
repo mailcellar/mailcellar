@@ -167,12 +167,11 @@ with `--to`: recorded if the mailbox has it, uploaded otherwise. The
 source is only read. What is uploaded goes into the backup of the account
 restored into, as with `--to`, so a run again finds it there without
 reading it back, and the next `backup` doesn't download it. That backup is
-refused if it isn't where it was (a disk not mounted) or was last made
-through the other provider (the account set up with Gmail since an IMAP
-backup, or the other way round); a first backup of the account starts with
-what is restored. After moving a Gmail account between the Gmail API and
-IMAP, run `mailcellar backup` for it before restoring into it this way or
-with `--to`.
+refused if it isn't where it was (a disk not mounted), or if it holds
+other message IDs than the account gives now, as `backup` refuses it: an
+account moved to or from a server that isn't Gmail's, or an IMAP backup of
+Gmail made before Gmail's own IDs were used. A first backup of the account
+starts with what is restored.
 
 ## Options
 
@@ -213,7 +212,7 @@ only that batch's mail from that rule. `--all` can't be combined with
 
 | Option | What it does |
 | --- | --- |
-| `--to ACCOUNT` | Restore into this configured account instead; its backup gets the new IDs (a first backup of it starts with them). Refused if that account has been backed up before and its backup isn't there, as `backup` refuses it |
+| `--to ACCOUNT` | Restore into this configured account instead; its backup gets the new IDs (a first backup of it starts with them). Refused if that account has been backed up before and its backup isn't there or holds other message IDs, as `backup` refuses it |
 | `--label NAME` | The label restored messages get (default `restored/<today>`) |
 | `--label-prefix P` | Nest the backed-up user labels under `P/` |
 | `--strip-labels` | Restore no backed-up labels, only the `restored/` label: the messages arrive archived |
