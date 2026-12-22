@@ -25,9 +25,10 @@ then ask by `old`. Probe as a temporary test file in `tests/`, deleted afterward
 `tests/conftest.py` pins the data root and config folder, and a project hook refuses pytest
 elsewhere. The Minnel bash guard blocks the literal text "DROP TABLE".
 
-**A missing provider reads as Gmail (2026-12-22, checked at 89089cd).** `sidecar.provider()` and
-`held_id_kind()` answer `gmail` when meta.sqlite records neither, and only `backup` and restore's
-indexing record them. So a non-Gmail IMAP backup whose meta.sqlite was recreated (by `meta`, or
-by a refused `backup`) is then refused by `backup` and by `restore` into its own account. For
+**A missing provider is worked out from the messages (2026-12-22).** `sidecar.provider()` and
+`held_id_kind()` once answered `gmail` when meta.sqlite recorded neither, so a non-Gmail IMAP
+backup whose meta.sqlite was recreated was refused by `backup` and by `restore` into its own
+account. Now `id_kind_by_messages()` recomputes a sample of IDs from the `.eml` files; `gmail`
+still means "no ID could be recomputed", which a server reporting inexact sizes also gives. For
 any recovery step or code that creates meta.sqlite, probe it with the `server` fixture of
 `tests/test_imap_backup.py`: move meta.sqlite aside, run the step, then `backup` and `restore`.

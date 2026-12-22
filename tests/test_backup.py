@@ -337,7 +337,10 @@ def test_recording_another_provider_drops_the_history_point(tmp_path):
     assert sidecar.get_state(con, "history_id") == "imap:1"
     sidecar.record_provider(con, "gmail", "gmail")  # a restore after moving to the API, say
     assert sidecar.get_state(con, "history_id") == ""
-    assert (sidecar.held_id_kind(con), sidecar.get_state(con, "provider")) == ("gmail", "gmail")
+    assert (sidecar.held_id_kind(con, tmp_path), sidecar.get_state(con, "provider")) == (
+        "gmail",
+        "gmail",
+    )
     con.close()
 
 

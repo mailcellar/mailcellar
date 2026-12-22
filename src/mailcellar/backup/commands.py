@@ -403,7 +403,7 @@ def _backup(
     """The body of backup(): updates stats as it goes."""
     kind = gmail.id_kind
     messages = con.execute("SELECT count(*) FROM uids").fetchone()[0]
-    problem = provider_change(account, folder, sidecar.held_id_kind(mcon), kind, messages)
+    problem = provider_change(account, folder, sidecar.held_id_kind(mcon, folder), kind, messages)
     if problem:
         raise BackupMissing(problem)
     sidecar.replace_label_catalogue(mcon, gmail.label_catalogue())

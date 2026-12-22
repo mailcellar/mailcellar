@@ -176,10 +176,12 @@ mail, which has no other source). It changes nothing.
   offload, remove duplicates or forget anything: until then nothing is held.
   And don't confirm `forget --deleted`, which would offer to take offloaded
   mail out of the backup.
-  **On an IMAP account other than Gmail, these steps aren't enough:** `backup`,
-  and `restore` into the same account, then refuse the backup, saying it holds
-  Gmail's message IDs. Only a copy of `meta.sqlite` puts that right. Without
-  one, no mail is lost, and `mailcellar export` can still copy it out.
+  These steps cover IMAP accounts too: `backup` and `restore` work out from
+  the backed-up messages whose message IDs the backup holds. If they still
+  refuse an account other than Gmail, saying its backup holds Gmail's message
+  IDs, its server probably reports sizes that aren't its messages' exact
+  ones, and only a copy of `meta.sqlite` puts that right. Without one, no
+  mail is lost, and `mailcellar export` can still copy it out.
 - A damaged `msg-db.sqlite`, the gyb index, is the hardest case. Restore it
   from a copy together with its `.eml` files.
 - Mail that `forget` took out is held in `<data root>/_forgotten/` until

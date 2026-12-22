@@ -1,6 +1,7 @@
 """An IMAP account through the commands: backup, count, meta, verify, and what refuses it."""
 
 import sqlite3
+import time
 
 import pytest
 
@@ -88,7 +89,7 @@ def test_an_imap_account_backs_up_and_follows_changes(server, capsys):
 def test_a_backup_of_another_provider_is_refused(server, capsys):
     assert cli.main(["backup", "home"]) == 0
     con = sidecar.open_meta(backup_folder(ADDRESS))
-    assert sidecar.held_id_kind(con) == "imap"
+    assert sidecar.held_id_kind(con, backup_folder(ADDRESS)) == "imap"
     sidecar.set_state(con, "provider", "gmail")  # as if the folder held a Gmail backup
     sidecar.set_state(con, "id_kind", "gmail")
     con.commit()
@@ -100,11 +101,11 @@ def test_a_backup_of_another_provider_is_refused(server, capsys):
 
 def test_a_backup_from_before_the_id_kind_was_recorded_is_read_by_its_provider(tmp_path):
     con = sidecar.open_meta(tmp_path)
-    assert sidecar.held_id_kind(con) == "gmail"  # the Gmail API's backups never said
+    assert sidecar.held_id_kind(con, tmp_path) == "gmail"  # the Gmail API's backups never said
     sidecar.set_state(con, "provider", "imap")
-    assert sidecar.held_id_kind(con) == "imap"  # any IMAP backup's, Gmail's included
+    assert sidecar.held_id_kind(con, tmp_path) == "imap"  # any IMAP backup's, Gmail's included
     sidecar.set_state(con, "id_kind", "gmail")
-    assert sidecar.held_id_kind(con) == "gmail"
+    assert sidecar.held_id_kind(con, tmp_path) == "gmail"
     con.close()
 
 
@@ -505,3 +506,121 @@ def test_undo_of_a_forget_puts_back_what_the_server_no_longer_has(server, monkey
     assert "and their rows in meta.sqlite too" in capsys.readouterr().out
     assert cli.main(["meta", "home"]) == 0  # asks the server, which no longer has c@x
     assert details() == before
+
+
+# ── a lost meta.sqlite ───────────────────────────────────────────────────────
+
+
+def lose_meta():
+    (backup_folder(ADDRESS) / "meta.sqlite").rename(backup_folder(ADDRESS) / "meta.sqlite.lost")
+
+
+@pytest.mark.parametrize("rebuilt", ["meta", "meta --offline", "nothing", "empty"])
+def test_a_backup_whose_meta_was_lost_is_carried_on(server, capsys, rebuilt):
+    assert cli.main(["backup", "home"]) == 0
+    lose_meta()
+    if rebuilt.startswith("meta"):
+        assert cli.main([*rebuilt.split(), "home"]) == 0
+    elif rebuilt == "empty":  # as a refused backup left it
+        sidecar.open_meta(backup_folder(ADDRESS)).close()
+    server.add("INBOX", msgid="<d@x>")
+    server.folders["INBOX"]["uids"][2]["flags"].add("\\Seen")  # b@x read meanwhile
+    capsys.readouterr()
+    assert cli.main(["backup", "home"]) == 0
+    assert "Downloaded 1 messages" in capsys.readouterr().out  # the rest are known
+    assert rows("SELECT count(*) FROM uids") == [(4,)]
+    assert labels()["<b@x>"] == {"INBOX"}
+    folder = backup_folder(ADDRESS)
+    assert (sidecar.provider(folder), sidecar.id_kind(folder)) == ("imap", "imap")
+    assert cli.main(["verify", "home", "--chain"]) == 0
+
+
+def test_restore_into_the_same_account_works_after_meta_was_lost(server):
+    assert cli.main(["backup", "home"]) == 0
+    lose_meta()
+    assert cli.main(["meta", "home"]) == 0
+    del server.folders["Sent"]["uids"][1]  # c@x gone: only the backup has it
+    server.writable = True
+    assert cli.main(["restore", "home", "--all"]) == 0
+    assert cli.main(["restore", "home", "--all", "--yes"]) == 0
+    assert len(server.folders["Sent"]["uids"]) == 1
+    assert cli.main(["backup", "home"]) == 0
+
+
+def test_restore_from_elsewhere_works_after_meta_was_lost(server, tmp_path):
+    assert cli.main(["backup", "home"]) == 0
+    lose_meta()
+    source = tmp_path / "more.mbox"
+    source.write_bytes(b"From x\n" + make_eml(msgid="<m@x>") + b"\n")
+    assert cli.main(["restore", "home", "--from-mbox", str(source)]) == 0
+
+
+@pytest.mark.parametrize("rebuilt", ["meta", "nothing", "empty"])
+def test_a_gmail_backup_without_meta_is_still_refused_for_another_server(server, rebuilt):
+    given = server.signed_in
+    as_gmail(server)
+    assert cli.main(["backup", "home"]) == 0  # Gmail's IDs, as gyb's and the API's
+    lose_meta()
+    server.signed_in = given  # the same mail on a server that isn't Gmail
+    if rebuilt == "meta":
+        assert cli.main(["meta", "home"]) == 0
+    elif rebuilt == "empty":
+        sidecar.open_meta(backup_folder(ADDRESS)).close()
+    for _again in range(2):  # the first refusal leaves an empty meta.sqlite: no different
+        with pytest.raises(SystemExit, match="under Gmail's message IDs"):
+            cli.main(["backup", "home"])
+    assert rows("SELECT count(*) FROM uids") == [(3,)]  # nothing added
+
+
+def test_gmail_over_imap_carries_on_after_meta_was_lost(server, capsys):
+    as_gmail(server)
+    assert cli.main(["backup", "home"]) == 0
+    lose_meta()
+    assert cli.main(["meta", "home"]) == 0
+    capsys.readouterr()
+    assert cli.main(["backup", "home"]) == 0
+    assert "Downloaded 0 messages" in capsys.readouterr().out
+    assert sidecar.id_kind(backup_folder(ADDRESS)) == "gmail"
+
+
+def test_an_old_imap_backup_of_gmail_is_refused_without_its_meta_too(server):
+    assert cli.main(["backup", "home"]) == 0  # header IDs, as before Gmail's own were used
+    lose_meta()
+    as_gmail(server)
+    with pytest.raises(SystemExit, match="can only be started again"):
+        cli.main(["backup", "home"])
+    assert rows("SELECT count(*) FROM uids") == [(3,)]  # nothing added
+
+
+def test_whose_ids_a_backup_holds_is_read_from_its_messages(server, monkeypatch):
+    folder = backup_folder(ADDRESS)
+    assert sidecar.id_kind_by_messages(folder) == "gmail"  # no backup: as with none recorded
+    with monkeypatch.context() as zone:  # undone alone: the data root stays pinned
+        zone.setenv("TZ", "Asia/Kathmandu")  # +05:45
+        time.tzset()
+        assert cli.main(["backup", "home"]) == 0
+        zone.setenv("TZ", "America/New_York")  # the machine has moved since
+        time.tzset()
+        held = sidecar.id_kind_by_messages(folder)
+    time.tzset()
+    assert held == "imap"
+    files = [folder / name for (name,) in rows("SELECT message_filename FROM messages")]
+    for file in files[:-1]:
+        file.unlink()
+    assert sidecar.id_kind_by_messages(folder) == "imap"  # the one left says
+    files[-1].unlink()
+    assert sidecar.id_kind_by_messages(folder) == "gmail"  # nothing does: refused, as before
+
+
+def test_a_message_without_a_message_id_says_whose_its_id_is_too():
+    raw = make_eml(msgid=None, body="no id here")
+    day = "2026-07-17 02:44:25"
+    assert imap.made_from(imap.content_id(raw), raw, len(raw), day)
+    assert not imap.made_from("18c5f3a2b4d6e7f8", raw, len(raw), day)
+
+
+def test_a_date_the_index_cant_give_says_nothing():
+    raw = make_eml(msgid="<a@x>")
+    made = imap.header_id("<a@x>", 1_784_256_265_000, len(raw))
+    assert imap.made_from(made, raw, len(raw), "2026-07-17 02:44:25.120000")  # fractions dropped
+    assert not imap.made_from(made, raw, len(raw), "not a date")

@@ -28,6 +28,7 @@ from pathlib import Path
 import pytest
 
 from mailcellar import cli, gmailapi, imap
+from mailcellar.backup import sidecar
 from mailcellar.offload import cli as offload_cli
 from mailcellar.paths import backup_folder
 from mailcellar.setup import cli as setup
@@ -250,6 +251,22 @@ def test_setup_then_backups_follow_the_mailbox(dovecot, monkeypatch, capsys):
 
         assert cli.main(["count", "home"]) == 0
         assert cli.main(["verify", "home", "--chain"]) == 0
+
+
+def test_a_backup_is_carried_on_after_its_meta_was_lost(dovecot, monkeypatch, capsys):
+    user = "lost@example.org"
+    with dovecot.session(user) as c:
+        c.append("INBOX", None, None, make_eml(msgid="<a@x>"))
+        c.append("INBOX", None, None, make_eml(msgid=None, body="no id here"))
+        assert set_up(dovecot, monkeypatch, user) == 0
+        assert cli.main(["backup", "home"]) == 0
+        folder = backup_folder(user)
+        (folder / "meta.sqlite").unlink()
+        assert sidecar.id_kind(folder) == "imap"  # by the server's own dates and sizes
+        assert cli.main(["meta", "home"]) == 0
+        capsys.readouterr()
+        assert cli.main(["backup", "home"]) == 0
+        assert "Downloaded 0 messages" in capsys.readouterr().out
 
 
 def test_a_backup_reads_only_the_folders_that_changed(dovecot, monkeypatch, tmp_path, capsys):
