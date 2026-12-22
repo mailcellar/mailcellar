@@ -39,7 +39,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - `hold add` and `hold list` count every message a hold keeps, not only those
   no earlier hold covers.
 - A data root that can't be created, as on a disk that isn't mounted, gives an
-  error naming it rather than a traceback.
+  error naming it rather than a traceback. So does a mistake in
+  `settings.toml`.
 - `mailcellar --help` lists `offload suggest`, `report protections`,
   `forget --deleted` and `export` to a maildir.
 - A Google sign-in cancelled, or with the Gmail permission left unticked, says

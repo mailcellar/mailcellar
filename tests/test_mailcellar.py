@@ -231,6 +231,33 @@ def test_a_data_root_that_can_t_be_created_is_an_error_not_a_traceback(
     assert "check that it is mounted" in message and "mailcellar config" in message
 
 
+@pytest.mark.parametrize(
+    ("variable", "value", "settings", "message"),
+    [
+        (None, "", "data_dri = 'x'\n", "unknown settings ['data_dri']"),
+        (None, "", "data_dir = \n", "settings.toml: "),  # not TOML
+        (None, "", "data_dir = '~nosuchuser/mail'\n", "'~nosuchuser/mail'"),
+        (DATA_ENV, "~nosuchuser/mail", "", "'~nosuchuser/mail'"),
+        (CONFIG_ENV, "~nosuchuser/config", "", "'~nosuchuser/config'"),
+    ],
+)
+@pytest.mark.parametrize("command", ["backup", "config", "report health", "schedule status"])
+def test_a_bad_setting_is_an_error_not_a_traceback(
+    tmp_path, monkeypatch, command, variable, value, settings, message
+):
+    config = tmp_path / "conf"
+    config.mkdir()
+    (config / "accounts.toml").write_text(f'aa = "{A}"\n')
+    (config / "settings.toml").write_text(settings)
+    monkeypatch.setenv(CONFIG_ENV, str(config))
+    monkeypatch.delenv(DATA_ENV, raising=False)
+    if variable:
+        monkeypatch.setenv(variable, value)
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(command.split())
+    assert str(stopped.value).startswith("error: ") and message in str(stopped.value)
+
+
 def test_an_existing_data_root_keeps_its_mode(tmp_path):
     data = tmp_path / "data"
     data.mkdir()

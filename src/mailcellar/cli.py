@@ -369,10 +369,7 @@ def _make_data_root() -> None:
     """Create the data root for a command that writes there, or exit saying why it can't be."""
     from mailcellar.paths import data_root, make_data_root
 
-    try:
-        data = data_root()
-    except ValueError:
-        return  # a bad settings.toml: the command reports it its own way
+    data = data_root()
     try:
         make_data_root(data)
     except OSError as exc:
@@ -408,13 +405,15 @@ def main(argv=None) -> int:
             f"mailcellar: unknown command '{name}'.{hint} See 'mailcellar --help'.", file=sys.stderr
         )
         return 2
-    if name not in READS_ONLY and not any(a in ("-h", "--help") for a in rest):
-        _make_data_root()
     from mailcellar.backup.chain import AnchorMismatch
+    from mailcellar.paths import SettingsError
 
     try:
+        if name not in READS_ONLY and not any(a in ("-h", "--help") for a in rest):
+            _make_data_root()
         return COMMANDS[name](rest) or 0
-    except AnchorMismatch as exc:  # chain.append refused: nothing was recorded or changed
+    except (AnchorMismatch, SettingsError) as exc:
+        # AnchorMismatch: chain.append refused, so nothing was recorded or changed.
         sys.exit(f"error: {exc}")
 
 

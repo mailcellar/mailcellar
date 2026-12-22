@@ -25,10 +25,29 @@ SETTINGS_KEYS = {"data_dir", "token_warn_days", "keep_modify_token"}
 TOKEN_WARN_DAYS = 5  # days after consent when a token starts to be reported as ageing
 
 
+class SettingsError(ValueError):
+    """settings.toml, or a folder it or the environment names, that can't be used."""
+
+
 def _path(value: str) -> Path:
     """'~' expanded; a relative path taken from the working directory."""
-    path = Path(value).expanduser()
+    try:
+        path = Path(value).expanduser()
+    except RuntimeError:  # "~name" for a user there isn't
+        raise SettingsError(f"can't find the home folder in {value!r}") from None
     return path if path.is_absolute() else Path.cwd() / path
+
+
+def _read_settings(settings_file: Path) -> dict:
+    """What settings.toml says; {} without one."""
+    import tomllib
+
+    if not settings_file.is_file():
+        return {}
+    try:
+        return tomllib.loads(settings_file.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise SettingsError(f"{settings_file}: {exc}") from None
 
 
 def config_setting() -> tuple[Path, str]:
@@ -59,23 +78,20 @@ def config_root() -> Path:
 def data_setting() -> tuple[str, str]:
     """(the data root as set, where it was set): environment, settings file or default."""
     import os
-    import tomllib
 
     value = os.environ.get(DATA_ENV, "").strip()
     if value:
         return value, f"${DATA_ENV}"
     settings_file = config_root() / SETTINGS_NAME
-    if settings_file.is_file():
-        with settings_file.open("rb") as fh:
-            settings = tomllib.load(fh)
-        unknown = set(settings) - SETTINGS_KEYS
-        if unknown:
-            raise ValueError(f"{settings_file}: unknown settings {sorted(unknown)}")
-        value = settings.get("data_dir", "")
-        if not isinstance(value, str):
-            raise ValueError(f"{settings_file}: data_dir must be a path")
-        if value.strip():
-            return value.strip(), str(settings_file)
+    settings = _read_settings(settings_file)
+    unknown = set(settings) - SETTINGS_KEYS
+    if unknown:
+        raise SettingsError(f"{settings_file}: unknown settings {sorted(unknown)}")
+    value = settings.get("data_dir", "")
+    if not isinstance(value, str):
+        raise SettingsError(f"{settings_file}: data_dir must be a path")
+    if value.strip():
+        return value.strip(), str(settings_file)
     if not _path(DATA_DIR).is_dir() and holds_data(_path(LEGACY_DATA_DIR)):
         return LEGACY_DATA_DIR, "./data (the old default, in this folder)"
     return DATA_DIR, "default"
@@ -95,15 +111,10 @@ def token_warn_days(config: Path | None = None) -> int:
     in Testing status, Google expires a token after 7 days; mailcellar can't
     see that status, so the warning goes by the time since consent.
     """
-    import tomllib
-
     settings_file = (config or config_root()) / SETTINGS_NAME
-    if not settings_file.is_file():
-        return TOKEN_WARN_DAYS
-    with settings_file.open("rb") as fh:
-        value = tomllib.load(fh).get("token_warn_days", TOKEN_WARN_DAYS)
+    value = _read_settings(settings_file).get("token_warn_days", TOKEN_WARN_DAYS)
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"{settings_file}: token_warn_days must be a number of days, or 0")
+        raise SettingsError(f"{settings_file}: token_warn_days must be a number of days, or 0")
     return value
 
 
@@ -114,15 +125,10 @@ def keep_modify_token(config: Path | None = None) -> bool:
     a command that changes Gmail signs in when it runs and holds the token in
     memory, so no file can give someone else write access to the mailbox.
     """
-    import tomllib
-
     settings_file = (config or config_root()) / SETTINGS_NAME
-    if not settings_file.is_file():
-        return False
-    with settings_file.open("rb") as fh:
-        value = tomllib.load(fh).get("keep_modify_token", False)
+    value = _read_settings(settings_file).get("keep_modify_token", False)
     if not isinstance(value, bool):
-        raise ValueError(f"{settings_file}: keep_modify_token must be true or false")
+        raise SettingsError(f"{settings_file}: keep_modify_token must be true or false")
     return value
 
 
