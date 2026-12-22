@@ -1,6 +1,7 @@
 """The mailcellar command, and where config and data are found."""
 
 import os
+import re
 
 import pytest
 
@@ -42,9 +43,22 @@ def test_help_and_unknown_commands(capsys):
     out = capsys.readouterr().out
     assert out.startswith("usage: mailcellar <command>")
     assert all(f"mailcellar {c}" in out for c in cli.COMMANDS)
+    for selection in ("--deleted", "FILE.mbox|FILE.zip|DIR/"):
+        assert selection in out
     assert cli.main([]) == 2  # help, but a non-zero exit for scripts
     assert cli.main(["bakup"]) == 2
     assert "Did you mean 'backup'?" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["dedup", "offload", "report", "hold", "schedule"])
+def test_help_names_every_subcommand(command, capsys):
+    with pytest.raises(SystemExit):
+        cli.main([command, "--help"])
+    subcommands = re.search(r"\{([a-z,]+)\}", capsys.readouterr().out)[1].split(",")
+    cli.main(["--help"])
+    out = capsys.readouterr().out
+    entry = out.split(f"\n  mailcellar {command} ")[1].split("\n  mailcellar ")[0]
+    assert set(subcommands) <= set(re.findall(r"[a-z]+", entry))
 
 
 def test_version_prints_the_installed_version(capsys):

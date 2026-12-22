@@ -40,6 +40,10 @@ keep stable is in [What stays stable](docs/reference/stability.md).
   no earlier hold covers.
 - A data root that can't be created, as on a disk that isn't mounted, gives an
   error naming it rather than a traceback.
+- `mailcellar --help` lists `offload suggest`, `report protections`,
+  `forget --deleted` and `export` to a maildir.
+- "Google did not grant gmail.…" no longer says to delete a token file: run
+  the command again and tick the permission.
 - The `fzf` example restores the right message when a sender or subject is
   empty.
 

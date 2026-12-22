@@ -232,7 +232,11 @@ def main(argv=None, prog: str | None = None) -> int:
     )
     ad.add_argument("--label", metavar="NAME", help="Mail with this user label (case ignored)")
     ad.add_argument(
-        "--id", action="append", default=[], metavar="GMAIL_ID", help="A message (repeatable)"
+        "--id",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="A message, by its ID in the backup (repeatable)",
     )
     ad.add_argument("--until", metavar="DATE", help="End the hold then (default: until released)")
 

@@ -220,8 +220,9 @@ def test_ungranted_scope_is_an_error(tmp_path, monkeypatch):
         "from_client_secrets_file",
         classmethod(lambda cls, path, scopes: Flow()),
     )
-    with pytest.raises(gmailapi.GmailError, match="did not grant gmail.modify"):
+    with pytest.raises(gmailapi.GmailError, match="did not grant gmail.modify") as refused:
         gmailapi.load_credentials(tmp_path, "a@example.com", "modify")
+    assert "elete" not in str(refused.value)  # nothing was stored, so there's nothing to delete
     assert not gmailapi.token_file(tmp_path, "modify").exists()
 
 
