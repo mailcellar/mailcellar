@@ -199,12 +199,12 @@ backup, so from now on they show as `Only in backup (not in mailbox)`, and
 once Gmail empties its Trash as `of which permanently deleted` too.
 
 **Do not use `forget --deleted` to clear them out unthinkingly.** It
-protects mail that was *offloaded* or restored, because those are recorded
-in the backup. `dedup` records nothing, so removed duplicates look like mail
-Gmail lost, and `forget --deleted` will offer to take them out of the
-backup. They are duplicates, and they are held where `--undo` can put
-them back until `--empty` deletes them, but read what it lists before you
-type the count. See
+protects mail that was *offloaded*, whether or not it was restored since,
+because that is recorded in the backup. `dedup` records nothing, so removed
+duplicates look like mail Gmail lost, and `forget --deleted` will offer to
+take them out of the backup. They are duplicates, and they are held where
+`--undo` can put them back until `--empty` deletes them, but read what it
+lists before you type the count. See
 [Backing up](backing-up.md#mail-deleted-from-gmail-forget-deleted).
 
 ## If it went wrong

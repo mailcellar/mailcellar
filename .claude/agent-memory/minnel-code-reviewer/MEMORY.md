@@ -1,7 +1,8 @@
 - [Search tokenizer and windows](search-tokenizer-and-windows.md) — probe unicode61 folding via fts5vocab; test window code with a hit longer than the window
-- [Empty-sentinel lookups](empty-sentinel-lookups.md) — '' means unknown in meta.sqlite; probe empty keys and superseded IDs at every entry point
+- [Empty-sentinel lookups](empty-sentinel-lookups.md) — "" means unknown in meta.sqlite; a missing provider reads as Gmail; probe empty keys and superseded IDs
 - [Guard hook review](guard-hook-review.md) — PreToolUse hooks: worktree cwd vs CLAUDE_PROJECT_DIR, shlex newline/heredoc, py3.9 fail-open
 - [MCP server promises](mcp-server-promises.md) — new MCP tool: untrusted-text warning, e2e module-load coverage, CLI defaults
 - [Interrupted multi-store ops](interrupted-multistore-ops.md) — forget/undo: probe a rerun after a crash between commits, and a selection where nothing moves
 - [Sidecar reading patterns](sidecar-reading-patterns.md) — raw s{i} tables vs open_sidecars views, MCP no-token test coverage, IMAP special folders
 - [Third-party terms in docs](third-party-terms-in-docs.md) — fetch the linked page; check the date and exceptions are on it
+- [Docs against code](docs-against-code.md) — absolute self-links the build skips, exit status lists, one claim on several pages, run recovery steps

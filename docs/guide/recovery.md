@@ -176,6 +176,10 @@ mail, which has no other source). It changes nothing.
   offload, remove duplicates or forget anything: until then nothing is held.
   And don't confirm `forget --deleted`, which would offer to take offloaded
   mail out of the backup.
+  **On an IMAP account other than Gmail, these steps aren't enough:** `backup`,
+  and `restore` into the same account, then refuse the backup, saying it holds
+  Gmail's message IDs. Only a copy of `meta.sqlite` puts that right. Without
+  one, no mail is lost, and `mailcellar export` can still copy it out.
 - A damaged `msg-db.sqlite`, the gyb index, is the hardest case. Restore it
   from a copy together with its `.eml` files.
 - Mail that `forget` took out is held in `<data root>/_forgotten/` until
@@ -207,5 +211,5 @@ the data root. See [Exporting mail](exporting.md).
 
 Revoke access, delete the token files and, if the client's secrets leaked
 too, delete the OAuth client and make a new one. The steps are in
-[SECURITY.md](https://github.com/mailcellar/mailcellar/blob/main/SECURITY.md#if-a-token-may-have-leaked), together with
+[SECURITY.md](https://github.com/mailcellar/mailcellar/blob/main/SECURITY.md#if-a-credential-may-have-leaked), together with
 how to report a vulnerability. Nothing in the backup needs changing.
