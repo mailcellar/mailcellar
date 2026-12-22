@@ -493,11 +493,8 @@ def main(argv=None, prog: str | None = None) -> int:
         mine = [h for h in holds.read_holds(folder) if h.name == args.hold]
         if not mine:
             sys.exit(f"error: no hold {args.hold!r} in {folder.name}")
-        covered = {
-            f.gmail_id
-            for f in holds.read_facts(folder)
-            if f.known and holds.covers(mine[-1].criteria, f)
-        }
+        facts = holds.read_facts(folder)
+        covered = {f.gmail_id for f in holds.kept_by(mine[-1].criteria, facts)}
         if not covered:
             sys.exit(f"Nothing to export: hold {args.hold!r} keeps no messages in the backup.")
         ids = (ids & covered) if ids else covered

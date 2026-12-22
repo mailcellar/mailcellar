@@ -152,6 +152,15 @@ def covers(c: Criteria, f: Facts) -> bool:
     return True
 
 
+def kept_by(c: Criteria, facts: list[Facts]) -> list[Facts]:
+    """
+    The messages in the backup the criteria cover, whatever other holds cover:
+    what a hold's count is. Forgotten mail isn't counted, as it may only be
+    covered (its addresses and labels aren't kept). Pure.
+    """
+    return [f for f in facts if f.known and covers(c, f)]
+
+
 def holding(holds: list[Hold], f: Facts, now_ms: int) -> str | None:
     """The name of the first hold in force that covers the message, or None. Pure."""
     for h in holds:

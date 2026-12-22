@@ -36,6 +36,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - The dedup guide says a later `apply --label` puts back a label you removed.
 - The `forget` reference says a `meta.sqlite.pre-vN` copy keeps the details of
   forgotten mail until you delete it.
+- `hold add` and `hold list` count every message a hold keeps, not only those
+  no earlier hold covers.
 - The `fzf` example restores the right message when a sender or subject is
   empty.
 
