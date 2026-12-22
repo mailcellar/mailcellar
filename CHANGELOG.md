@@ -6,6 +6,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
+## Unreleased
+
+### Changed
+- The FAQ says Google's terms appear to rule out Gmail MCP servers that call
+  the Gmail API directly from 2027-02-01
+  ([FAQ](docs/guide/faq.md#how-does-it-compare-with-other-tools)).
+
 ## 0.32.1 (2026-12-12)
 
 **Upgrading from 0.32.0:** no database's schema changes. A run that

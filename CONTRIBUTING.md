@@ -142,7 +142,7 @@ build doesn't, and GitHub's view doesn't show what breaks only on the site,
 so look at a change in the preview:
 
 ```bash
-uvx --exclude-newer 2026-10-11 --from zensical==0.0.69 zensical serve
+uvx --exclude-newer 2026-12-18 --from zensical==0.1.7 zensical serve
 ```
 
 Once, a maintainer sets Settings → Pages → Source to *GitHub Actions*.
