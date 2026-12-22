@@ -41,3 +41,12 @@ Gmail's IDs into a backup of header IDs, then recorded it as `gmail`. In any gua
 header-ID backup, with meta.sqlite kept (`set_state(id_kind=None)`) and lost. A restore's
 predicted IDs (`imap.appended_id`) don't get into a Gmail backup's index: `_index_new_ids` skips
 an ID `message_details` can't find.
+
+**A label ID the catalogue lacks reads as "no label" (2026-12-22, checked at c56a183).**
+`holds.read_facts` inner-joins `message_labels` to `labels`, so an ID with no catalogue row isn't
+unknown (which would hold) but absent. Restore once indexed new mail without touching the
+catalogue: after a move between Gmail's routes, or when it created the label, a label hold missed
+that mail until `backup`. It now calls `sidecar.add_to_label_catalogue`. Probe any code that writes
+`message_labels` with a label hold and `holds.held(folder, now)`. `replace_label_catalogue` outside
+a backup can itself drop a hold (it deletes names the mailbox doesn't list now): check mail held
+before as well as the new mail.

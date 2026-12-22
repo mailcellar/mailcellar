@@ -26,6 +26,9 @@ keep stable is in [What stays stable](docs/reference/stability.md).
   ([reference](docs/reference/restore.md)).
 - The same options restore into a Gmail account moved between the Gmail API
   and IMAP without a `backup` first.
+- A legal hold on a label covers mail `restore` uploads straight away, rather
+  than from the next `backup`, where restore made the label or the account had
+  moved between the Gmail API and IMAP.
 - The recovery guide says how to replace a damaged `.eml` file, and that a
   lost `meta.sqlite` takes your legal holds with it
   ([guide](docs/guide/recovery.md)).

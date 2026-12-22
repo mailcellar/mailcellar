@@ -297,7 +297,7 @@ def provider_change(account: str, folder: Path, held: str, now: str, messages: i
         return ""
     return (
         f"{folder} holds {account}'s mail under {ID_KINDS[held]}, but the account as set up "
-        f"now gives {ID_KINDS[now]}, so backing up would mix them. Set the account up as it "
+        f"now gives {ID_KINDS[now]}, so adding to it would mix them. Set the account up as it "
         "was, or move the backup folder aside to start a new one (an IMAP backup of Gmail "
         "made before Gmail's own IDs were used can only be started again)."
     )

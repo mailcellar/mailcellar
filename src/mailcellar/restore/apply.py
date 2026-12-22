@@ -1086,14 +1086,16 @@ def _index_new_ids(gmail, tcon, folder, imported: list[Result], fields: dict) ->
     """
     Index the new IDs in the backup, sharing the source's files where they are
     on one volume (writing an mbox entry's bytes), so the next backup doesn't
-    download them again.
+    download them again; and their labels' names, which a hold goes by.
     """
     # Its own Progress, innermost, so these lookups don't count as imports.
     with Progress("Reading the imported messages", len(imported)):
         details = gmail.message_details([r.new_id for r in imported])
+        catalogue = gmail.label_catalogue()  # read now: with the labels the upload made
     con = gyb.open_backup(folder, gmail.account)
     added = []
     try:
+        sidecar.add_to_label_catalogue(tcon, catalogue)
         for r in imported:
             d = details.get(r.new_id)
             if d is None:

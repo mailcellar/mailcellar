@@ -10,6 +10,7 @@ from fake_mailbox import FakeMailbox, raw_response
 from mailcellar import cli, gmailapi, imap, mailbox
 from mailcellar.backup import commands as backup_commands
 from mailcellar.backup import gyb, sidecar
+from mailcellar.hold import holds
 from mailcellar.paths import backup_folder
 from test_index import make_eml
 
@@ -632,12 +633,58 @@ def test_restore_from_elsewhere_into_a_gmail_backup_is_refused_on_another_server
     assert rows("SELECT count(*) FROM uids") == [(3,)]
 
 
-def test_restore_into_the_gmail_api_is_refused_before_signing_in(server, tmp_path, monkeypatch):
+@pytest.mark.parametrize("source", SOURCES)
+def test_restore_into_the_gmail_api_is_refused_before_signing_in(
+    server, tmp_path, monkeypatch, source
+):
     assert cli.main(["backup", "home"]) == 0  # header IDs
     (tmp_path / "config" / "home" / gmailapi.IMAP_SETTINGS).unlink()  # now an API account
     monkeypatch.setattr(mailbox, "open_mailbox", lambda *_a, **_k: pytest.fail("signed in"))
     with pytest.raises(SystemExit, match="under IDs made from each message's headers"):
-        cli.main(restore_from("--from-mbox", tmp_path))
+        cli.main(restore_from(source, tmp_path))
+
+
+def held():
+    """The IDs of the backup's messages a legal hold keeps now."""
+    return set(holds.held(backup_folder(ADDRESS), backup_commands.now_ms()))
+
+
+def restore_labelled(label, tmp_path):
+    """Restore one message with `label` into `home`; its new ID."""
+    before = set(sidecar.read_message_ids(backup_folder(ADDRESS)))
+    file = tmp_path / "more.mbox"
+    file.write_bytes(
+        b"From x\nX-Gmail-Labels: " + label.encode() + b"\n" + make_eml(msgid="<m@x>") + b"\n"
+    )
+    assert cli.main(["restore", "home", "--from-mbox", str(file), "--yes"]) == 0
+    (new,) = set(sidecar.read_message_ids(backup_folder(ADDRESS))) - before
+    return new
+
+
+def test_a_label_hold_covers_mail_restored_under_a_label_restore_creates(server, tmp_path):
+    assert cli.main(["backup", "home"]) == 0
+    assert cli.main(["hold", "add", "case", "home", "--label", "Legal", "--reason", "x"]) == 0
+    assert held() == set()
+    server.writable = True
+    new = restore_labelled("Legal", tmp_path)
+    assert held() == {new}  # before another backup
+
+
+@pytest.mark.parametrize("label", ["Legal", "Other"])
+def test_a_label_hold_covers_mail_restored_after_a_move_from_the_api(server, tmp_path, label):
+    as_gmail(server)
+    raw = server.folders["INBOX"]["uids"][1]["raw"]
+    api = FakeMailbox(
+        {"101": raw_response("101", body=raw, label_ids=["Label_7"])},
+        account=ADDRESS,
+        labels={"Label_7": "Legal"},
+    )
+    backup_commands.backup(api, ADDRESS, backup_folder(ADDRESS))
+    assert cli.main(["hold", "add", "case", "home", "--label", "Legal", "--reason", "x"]) == 0
+    assert held() == {"101"}
+    server.writable = True
+    new = restore_labelled(label, tmp_path)
+    assert held() == {"101"} | ({new} if label == "Legal" else set())  # 101 stays held
 
 
 @pytest.mark.parametrize("rebuilt", ["meta", "nothing", "empty"])

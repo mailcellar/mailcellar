@@ -9,11 +9,12 @@ import pytest
 from mailcellar import cli as mailcellar
 from mailcellar import gmailapi
 from mailcellar.backup import commands, gyb, sidecar
+from mailcellar.hold import holds
 from mailcellar.restore import apply as restore
 from mailcellar.restore import mbox, sources
 from mailcellar.restore.apply import read_raw
 from test_index import make_eml
-from test_restore import A, B, Gmail, message
+from test_restore import LABELS, A, B, Gmail, message
 
 # ── reading an mbox ──────────────────────────────────────────────────────────
 
@@ -363,6 +364,30 @@ def test_gmail_moved_from_imap_to_the_api_is_indexed_into(env, tmp_path):
     assert run("--from-folder", str(other), "--yes") == 0
     assert len([c for c in env.calls if c[0] == "import"]) == 1
     assert (sidecar.provider(env.folder), sidecar.id_kind(env.folder)) == ("gmail", "gmail")
+
+
+@pytest.mark.parametrize("source", ["another folder", "its own backup"])
+def test_a_label_hold_covers_mail_restored_after_a_move_from_imap(env, tmp_path, source):
+    con = sidecar.open_meta(env.folder)
+    sidecar.record_provider(con, "imap", "gmail")
+    over_imap = [
+        {"id": name, "name": name, "type": "system" if gid == name else "user"}
+        for gid, name in LABELS.items()
+    ]
+    sidecar.replace_label_catalogue(con, over_imap)  # a label's ID is its name there
+    con.commit()
+    con.close()
+    assert mailcellar.main(["hold", "add", "case", A, "--label", "work", "--reason", "x"]) == 0
+    before = set(holds.held(env.folder, commands.now_ms()))
+    assert before == {"p1", "p2", "p3", "k1"}
+    if source == "another folder":
+        other = tmp_path / "elsewhere"
+        commands.backup(Gmail({"s1": message("s1")}), "old@example.org", other)
+        assert run("--from-folder", str(other), "--yes") == 0
+    else:
+        assert run("--id", "p1", "--yes") == 0
+    (call,) = imports(env).values()
+    assert set(holds.held(env.folder, commands.now_ms())) == before | {call[2]}
 
 
 @pytest.mark.parametrize(
