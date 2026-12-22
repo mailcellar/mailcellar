@@ -35,7 +35,7 @@ A backup you set up once and check now and then:
 | When | Command | What it tells you |
 | --- | --- | --- |
 | Once | `mailcellar schedule install` | a weekly unattended backup |
-| After the first backup | `mailcellar count` | Gmail's message count against the backup's |
+| After the first backup | `mailcellar count` | the mailbox's message count against the backup's |
 | Every month or so | `mailcellar report health` | the last run of each account, gaps, tokens that need signing in |
 | Before and after an offload | `mailcellar verify --offloaded` | the copies with no other source are intact |
 
@@ -46,14 +46,14 @@ IMAP it starts from what the last backup saved of each folder, however long
 ago, and where the server keeps count of changes it reads only what changed
 ([Back it up](imap.md#2-back-it-up)).
 
-`count` compares what Gmail has with what the backup has. Mail missing from
+`count` compares what the mailbox has with what the backup has. Mail missing from
 the backup makes it exit 1; run `backup` again and it fetches what failed.
 Chats are skipped, so they never show as missing
 ([Troubleshooting](troubleshooting.md)).
 
 `verify` checks the backup against itself: every message has its `.eml`
 file, the file parses, and its content hash matches the one recorded in
-`meta.sqlite`. It needs no Gmail access and changes nothing. It is what
+`meta.sqlite`. It needs no mailbox access and changes nothing. It is what
 catches a failing disk, a sync tool that rewrote files, or an accidental
 delete. Each `backup` runs part of it, an eighth of the backup by
 default, carrying on from where the last one stopped, and compares that
@@ -84,8 +84,8 @@ folder `mailcellar config` shows. It holds:
 - `offload/` (rules, plans and the batch manifests), `restore/`,
   `_forgotten/` (mail `forget` holds for 30 days), and `logs/`.
 
-`meta.sqlite` records which mail was offloaded and which was restored, and
-nothing rebuilds that from the `.eml` files. Copy the whole folder, not just
+`meta.sqlite` records which mail was offloaded, restored or forgotten, with
+your [legal holds](legal-holds.md), and nothing rebuilds that from the `.eml` files. Copy the whole folder, not just
 the mail.
 
 Any of these works:
@@ -174,9 +174,12 @@ once after setting the copy up, and now and then after.
 ### If you lose the data root
 
 Restore the whole folder from the copy, then run `backup`: it catches up
-with what Gmail gained since. See
-[Recovering](recovery.md#a-damaged-or-lost-data-root). Mail offloaded after
-the copy was made is the exception, and that page says what to do about it.
+with what the mailbox gained since. If a command changed the backup after
+the copy was made, `backup` refuses it until you move the account's hash
+chain anchor aside: the steps are in
+[Recovering](recovery.md#a-damaged-or-lost-data-root). The copy doesn't
+know of mail offloaded or legal holds placed after it was made, and that
+page says what to do about them.
 
 An `export` is a different kind of second copy: a standard mbox or zip
 that any mail client can read, without mailcellar
@@ -210,11 +213,13 @@ Exports are copies outside all of this: see
 [Exporting mail](exporting.md).
 
 <a id="mail-deleted-from-gmail-prune"></a>
+<a id="mail-deleted-from-gmail-forget-deleted"></a>
+<a id="mail-deleted-from-gmail-forget---deleted"></a>
 
-## Mail deleted from Gmail: `forget --deleted`
+## Mail deleted from the mailbox: `forget --deleted`
 
-Mail you delete in Gmail and then empty from Trash is permanently gone from
-Gmail but stays in the backup, so you can undo a mistake. `backup` counts
+Mail you delete in the mailbox and then empty from Trash is permanently gone
+there but stays in the backup, so you can undo a mistake. `backup` counts
 those messages. To take them out of the backup too:
 
 ```bash
@@ -222,7 +227,7 @@ mailcellar forget work --deleted         # dry run: how many, by year
 mailcellar forget work --deleted --yes   # asks you to type the count
 ```
 
-It lists Gmail first (read-only), so only mail Gmail no longer has counts,
+It lists the mailbox first (read-only), so only mail it no longer has counts,
 and never mail you offloaded. It stops at 10% of the backup unless you add
 `--force`, because a large number usually means something else is wrong:
 the wrong account, or an old copy of the data root that does not know about
@@ -231,7 +236,7 @@ your offloads.
 The mail is held in `<data root>/_forgotten/<email>/<run>/`.
 `mailcellar forget work --undo RUN` puts a run back into the backup, and
 `mailcellar forget --empty --yes` deletes runs held 30 days or more for
-good; until you run that, `--undo` still works. See [Forgetting mail](../reference/forget.md#mail-deleted-in-the-mailbox-deleted).
+good; until you run that, `--undo` still works. See [Forgetting mail](../reference/forget.md#mail-deleted-in-the-mailbox).
 
 Most people never need `--deleted`. Mail stays in the backup if you leave
 it alone, at the cost of disk space.
@@ -246,5 +251,10 @@ it alone, at the cost of disk space.
 - **Another disk:** quit anything running, copy the data root, set `data_dir`
   in `settings.toml` to the new place, run `mailcellar config` to check that
   each account's state looks right, then `mailcellar verify --sample 500`.
-  Keep the old copy until that passes.
+  Then take the steps for moving existing backups in
+  [Configuration](../reference/configuration.md#moving-the-data-root). If backups are scheduled,
+  run `schedule install` again, with the options you chose, before the next
+  one is due. Until you do, the schedule keeps backing up to the old folder,
+  and after such a run `backup` refuses the new one.
+  Keep the old copy until `verify` passes.
 - **From gyb:** see [Migrating from gyb](from-gyb.md).

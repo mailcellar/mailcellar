@@ -46,7 +46,8 @@ Gmail, Google Workspace and any IMAP mailbox.
   `verify --chain` shows it unchanged, and `export` hands it over, or just its
   attachments ([Holds](https://mailcellar.github.io/mailcellar/guide/legal-holds/), [Exporting](https://mailcellar.github.io/mailcellar/guide/exporting/)).
 - **Mail you mustn't keep.** `forget` removes it from the backup, and a
-  rule's `forget_after` does so on a schedule ([Forgetting mail](https://mailcellar.github.io/mailcellar/reference/forget/)).
+  rule's `forget_after` sets when its mail is due for `forget --due` to
+  remove ([Forgetting mail](https://mailcellar.github.io/mailcellar/reference/forget/)).
 
 ## What it does
 
@@ -142,9 +143,9 @@ You need [uv](https://docs.astral.sh/uv/) (it provides Python 3.14).
 
    | Provider | Server | Note |
    | --- | --- | --- |
-   | iCloud Mail | `imap.mail.me.com` | `--username` with the part before `@`; no offload or dedup, restore by upload only (no IMAP MOVE) |
-   | Yahoo Mail | `imap.mail.yahoo.com` | add `--review folder` to offload: Yahoo keeps no custom keywords |
-   | Fastmail | `imap.fastmail.com` | not yet tried with mailcellar |
+   | iCloud Mail | `imap.mail.me.com` | `--username` with the part before `@`; no offload or dedup, restore by upload only (no IMAP MOVE, checked 2026-11-02) |
+   | Yahoo Mail | `imap.mail.yahoo.com` | add `--review folder` to offload: Yahoo keeps no custom keywords (checked 2026-11-02) |
+   | Fastmail | `imap.fastmail.com` | not yet tried with mailcellar (as of 2026-10-27) |
    | Gmail | `imap.gmail.com` | the quickest start: no Cloud project, only an app password (needs 2-Step Verification); [compared with the API](https://mailcellar.github.io/mailcellar/guide/imap/#gmail-over-imap-or-through-the-api) |
 
    More in [Backing up an IMAP account](https://mailcellar.github.io/mailcellar/guide/imap/).

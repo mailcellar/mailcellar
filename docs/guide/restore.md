@@ -97,7 +97,8 @@ mailcellar search "quarterly figures" --offloaded
 mailcellar restore work --id 18c0ffee0000abcd --yes
 ```
 
-If you only want to read it, you don't need to restore. The `.eml` file
+If you only want to read it, you don't need to restore.
+`mailcellar show work 18c0ffee0000abcd` prints it, the `.eml` file
 `search` shows opens in any mail client, and
 [Exporting mail](exporting.md) copies a selection out as an mbox.
 

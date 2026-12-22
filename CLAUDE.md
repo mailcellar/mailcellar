@@ -25,19 +25,19 @@ uvx --exclude-newer 2026-12-18 --from zensical==0.1.7 zensical build --strict   
 uv run mailcellar config               # where the config and data are; each account's state
 uv run mailcellar setup [ADDRESS] [--client FILE] [--name N] [--no-auth] [--force]   # add an account
 uv run mailcellar <backup|count|meta|verify> [ACCOUNT ...] [options]   # all accounts by default
-uv run mailcellar auth [ACCOUNT ...] [--scope readonly|modify] [--renew]
+uv run mailcellar auth [ACCOUNT ...] --scope readonly|modify [--renew]
 uv run mailcellar schedule <install|remove|status>   # the unattended backup job
 uv run mailcellar dedup <index|match|plan|apply> [options]
-uv run mailcellar offload <plan [--review]|apply> [options]
-uv run mailcellar forget [ACCOUNT ...] <--batch|--rule|--due|--empty|--undo RUN> [--yes]
+uv run mailcellar offload <plan [--review]|suggest|apply> [options]
+uv run mailcellar forget [ACCOUNT ...] <--batch|--rule|--due|--deleted|--empty|--undo RUN> [--yes]
 uv run mailcellar restore ACCOUNT <--batch|--rule|--id|--offloaded|--all> [--to ACCOUNT] [--yes]
 uv run mailcellar restore ACCOUNT <--from-mbox FILE|--from-folder DIR> [--yes]
 uv run mailcellar search QUERY [ACCOUNT ...] [--offloaded] [--rule R] [--before DATE]
 uv run mailcellar show ACCOUNT ID [--thread] [--format json] [--max-chars N] [--part N --to FILE]
 uv run mailcellar mcp [--data DIR] [--account ACCOUNT ...] [--max-chars N]   # MCP server, stdio
-uv run mailcellar export ACCOUNT <--batch|--rule|--id|--offloaded|--all|--hold H> --to FILE.mbox|FILE.zip
+uv run mailcellar export ACCOUNT <--batch|--rule|--id|--offloaded|--all|--hold H> --to FILE.mbox|FILE.zip|DIR/
 uv run mailcellar hold <add|list|show|release> [NAME] [ACCOUNT ...]   # legal holds
-uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|health|senders>
+uv run mailcellar report <storage|bulk|volume|threads|labels|correspondents|protections|health|senders>
 ```
 
 ## Rules

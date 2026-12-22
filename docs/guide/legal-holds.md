@@ -27,9 +27,10 @@ alex@example.com: hold 'deposit-2026' placed; it keeps 37 messages now
 
 `--party` matches From, To, Cc and Bcc, so the mail you sent them is
 covered too. Add more `--party` options for other people involved (a
-deposit scheme, a solicitor), `--label` for a label you already use, or
-`--id` for particular messages. Every kind of criterion you give must
-match; several `--party` options match any of them.
+deposit scheme, a solicitor): a message matching any of them is held. Every
+other kind of criterion you give must match too, so `--label` narrows the
+hold to mail with that label. `--id` is the exception: it adds a particular
+message, whatever the other criteria say.
 
 The hold follows its criteria: the reply that arrives next week is held
 too, as soon as a backup has it. So keep your backups running
@@ -58,7 +59,7 @@ alex@example.com: hold 'deposit-2026', in force, placed 2026-03-02
   reason: deposit dispute
   covers: party @lettings.example · from 2025-09-01
   keeps 41 messages, 2025-09-03 to 2026-04-18
-  2 of them Gmail no longer has, as far as the backup knows: it holds the only copy
+  2 of them no longer in their mailbox, as far as the backup knows: it holds the only copy
 ```
 
 `mailcellar verify --chain` shows the backup hasn't changed since each

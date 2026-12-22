@@ -182,6 +182,10 @@ again; it never stops the run.
 mailcellar offload apply --label --limit 2000
 ```
 
+Changing Gmail needs modify access to the account: through the Gmail API,
+this and `--trash` (step 7) each ask you to sign in in the browser when they
+run, and keep that access only until they end.
+
 This adds the Gmail label `offload-candidate` to the next 2,000 planned
 messages. Labelling is fast, and reversible: it changes no message, only
 tags it. `--limit` takes plan rows in order, and a repeated run carries on
@@ -237,8 +241,10 @@ reviewed.)
 
 Trashing moves a thousand messages per Gmail call, then reads each one back
 and records it as offloaded only if Gmail shows it in Trash. 2,000 messages
-take about a minute. For a large batch, run it in the background, or in
-steps of a few thousand with `--limit`.
+take about a minute. For a large batch, run it in steps of a few thousand
+with `--limit`, or in the background. In the background nobody can answer its
+question, so add `--yes`; it still opens the browser to sign in, unless a
+modify token is stored ([Configuration](../reference/configuration.md)).
 
 What is recorded:
 

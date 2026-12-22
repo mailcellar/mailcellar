@@ -46,7 +46,7 @@ a day. A first backup of a large mailbox meets it; see
 mailcellar count work
 ```
 
-The line `Missing from backup` is mail Gmail has that the backup lacks. Most
+The line `Missing from backup` is mail the mailbox has that the backup lacks. Most
 often it is mail that arrived since the last backup. Run `backup`, then
 `count` again: the number should be zero. It also appears after a failed
 or interrupted backup, for the same reason.
@@ -56,10 +56,14 @@ or interrupted backup, for the same reason.
 | Line | Meaning |
 | --- | --- |
 | `Chats (never backed up)` | Gmail chats, which are skipped on purpose (below). |
-| `Only in backup (not in mailbox)` | The backup holds mail Gmail does not list: deleted for good, or in Trash or Spam. Offloaded mail is counted apart. |
-| `  of which permanently deleted` | Gone from Gmail altogether. Only `forget --deleted` takes these out of the backup. |
+| `Only in backup (not in mailbox)` | The backup holds mail the mailbox does not list: deleted for good, or in Trash or Spam (Junk). Offloaded mail is counted apart. |
+| `  of which permanently deleted` | Gone from the mailbox altogether. Only `forget --deleted` takes these out of the backup. |
+| `  of which restored, then deleted` | Offloaded mail you restored, which has gone from the mailbox again. `restore ACCOUNT --all` puts it back. |
 | `Offloaded (kept in backup)` | Mail you offloaded on purpose. |
-| `Indexed but .eml missing` | The backup's index lists a message whose file is gone. The next `backup` downloads it again if Gmail still has it. |
+| `  of which still in Gmail (Trash)` | Offloaded mail the mailbox's Trash still holds (`on the server` over IMAP). |
+| `Restored to Gmail` | Mail `restore` put back (`Restored to the server` over IMAP). |
+| `Forgotten (deleted from the backup)` | Mail `forget` took out of the backup. |
+| `Indexed but .eml missing` | The backup's index lists a message whose file is gone. The next `backup` downloads it again if the mailbox still has it. |
 
 ## Chats are never backed up
 

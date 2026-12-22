@@ -4,8 +4,9 @@ description: "Run email backups weekly and unattended: a launchd agent on macOS,
 
 # Scheduled backups
 
-Backups read Gmail's change history, which Google keeps for at least a week,
-often longer, and `offload apply --trash` wants a recent backup. Both assume backups
+Through the Gmail API, backups read Gmail's change history, which Google keeps
+for at least a week, often longer. For any account, `offload apply --trash`
+wants a recent backup. Both assume backups
 happen on time, so it is worth not depending on remembering.
 
 ```bash
@@ -67,6 +68,7 @@ warning when a token is 5 days past consent.
 Scheduled weekly on Sun at 03:30
 Agent: ~/Library/LaunchAgents/com.mailcellar.backup.plist
 Log:   <data root>/logs/backup.log
+Log last written 2026-10-25 03:30 UTC
   alex@example.com: last backup 2026-10-25 03:30 UTC, ok; readonly token, 3 days since consent
 ```
 
@@ -80,7 +82,8 @@ Log:   <data root>/logs/backup.log
   anchor. A refused run isn't recorded, so its last backup can still say
   `ok`;
 - damaged files that the checks after the last eight backups found (a
-  damaged file is found again each pass until it is repaired);
+  damaged file is found again each pass until it is repaired:
+  [Recovering](recovery.md#a-damaged-or-lost-data-root) says how);
 - an account with no token or no IMAP password, or a token more than
   `token_warn_days` past consent;
 - an agent that is installed but not loaded.
@@ -103,8 +106,10 @@ This fetches mailcellar's list again and upgrades:
 uv tool upgrade mailcellar --reinstall-package mailcellar
 ```
 
-Run `schedule install` again only if that path changes: when you move
-between uv, pipx and a clone, for instance. `schedule install --print` shows
+Run `schedule install` again, with the options you chose, only if that path
+changes (when you move between uv, pipx and a clone, for instance) or if you
+move the data root or the config folder: the agent keeps using the folders it
+was installed with. `schedule install --print` shows
 the path the agent would run.
 
 ## Removing it

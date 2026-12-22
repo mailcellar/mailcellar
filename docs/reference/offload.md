@@ -45,9 +45,10 @@ Three scope keys select what the others can't say:
 - `to`: an address or `@domain` in To, Cc or Bcc, matched exactly, like
   `sender`.
 - `bulk = true`: mail sent in bulk, as `report bulk` judges it: a List-Id,
-  List-Unsubscribe or Precedence bulk, list or junk header, or a Gmail
-  category tab. Mail relayed through your own domain is judged by its
-  original sender's headers. `bulk = false` selects the rest.
+  List-Unsubscribe or Precedence bulk, list or junk header, or Gmail's
+  Promotions, Updates or Forums category. For mail relayed by a mailing
+  list on your own domain, only the category counts, as the list adds those
+  headers to everything. `bulk = false` selects the rest.
 - `attachment`: one or more of `any`, `image`, `pdf`, `video`, `audio`,
   `office`, `archive`. An attachment is a part that isn't inline, or has a
   file name; its kind comes from its MIME type, or from its file
@@ -104,6 +105,9 @@ has; it says how many it found that the backup lacks (run a backup, then
 plan again). `before`, `keep` and `keep_if` still apply, so a
 search that finds labelled mail keeps it unless the rule names the label
 or leaves `labelled` out of `keep`. A rule without `query` doesn't contact Gmail.
+If you also back up an account that isn't Gmail, give the rule an
+`account`: without one it is searched for in every account planned, and
+`plan` stops at a server that has no Gmail search.
 
 `--try RULE` plans one more rule without editing the rules file. `RULE` is
 written as the inside of a TOML inline table, so the keys and checks are
@@ -212,16 +216,36 @@ policy ([retention](forget.md#retention-forget_after)).
 | Option | What it does |
 | --- | --- |
 | `ACCOUNT ...` | Accounts to plan for (default: every backup in the data root) |
-| `--rules RULES` | Rules file (default `<data root>/offload/rules.toml`) |
-| `--plan PLAN` | Plan CSV to write (default `<data root>/offload/offload-plan.csv`) |
+| `--rules RULES` | Rules file (default `<data root>/offload/rules.toml`), or `none` with `--try` |
+| `--plan PLAN` | Plan CSV to write (default `<data root>/offload/offload-plan.csv`; with `--try`, none unless given) |
+| `--try RULE` | Plan one more rule after the file's, written as the inside of a TOML inline table, and show only its results |
 | `--top N` | Senders per rule in the summary (default 15) |
 | `--csv DIR` | Also write the summary tables as CSV in DIR |
 | `--review` | Also write a review page per rule to `<data root>/offload/review/` |
 | `--config CONFIG` | Config folder, for rules with a `query` (Gmail is searched, read-only) |
 
+### `offload suggest`
+
+Read-only unless `--append` is given.
+
+| Option | What it does |
+| --- | --- |
+| `ACCOUNT ...` | Accounts to suggest rules for (default: every backup in the data root) |
+| `--rules RULES` | Rules file: suggestions count what its rules leave (default `<data root>/offload/rules.toml`) |
+| `--before DATE` | Each suggestion's `before`: a date or a time ago (default 1 year) |
+| `--min-messages N` | Suggest a list or sender only with at least N messages (default 10) |
+| `--larger-than-mb MB` | The large mail rule's `larger_than_mb` (default 5) |
+| `--append` | Also add the suggestions to the rules file, commented out |
+| `--config CONFIG` | Config folder, for rules with a `query` (Gmail is searched, read-only) |
+
 ### `offload apply`
 
 A dry run unless `--label` or `--trash` is given.
+
+The exit status is 0 when the run finishes, even if messages were skipped
+or couldn't be labelled or trashed: the summary and the apply log give each
+one's outcome. It is 1 when the run stops with an error, such as a mailbox
+it can't sign in to, or no plan rows match.
 
 | Option | What it does |
 | --- | --- |

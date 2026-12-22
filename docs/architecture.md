@@ -29,15 +29,17 @@ One command, `mailcellar`, over one Python package, `src/mailcellar/`:
   mailbox's Trash while it's still there, otherwise uploaded from the
   backup; a whole backup, into its own account or another one.
 - **`mailcellar export`** copies a selection of the backup out, read-only,
-  as an mbox file for a mail client, a zip of the `.eml` files with a CSV
-  index, or the attachments alone.
+  as an mbox file for a mail client, a maildir, a zip of the `.eml` files
+  with a CSV index, or the attachments alone.
 - **`mailcellar search`** finds mail in the backups, offloaded mail included,
   by words in the sender, recipients, subject and body, from a full-text
   index in the data root; **`mailcellar show`** prints one of them to read,
   or copies out one attachment.
+- **`mailcellar mcp`** serves the backups to an AI client over the Model
+  Context Protocol, read-only: search, reading a message or thread, reports.
 - **`mailcellar report`** (storage, bulk mail, volume, threads, labels,
-  correspondents, backup health, senders) reports on the backups from the
-  per-message sidecars.
+  correspondents, protections, backup health, senders) reports on the
+  backups from the per-message sidecars.
 
 This page describes the system as it is. The maintainers' design notes
 and real-data measurements are kept outside the repository.
@@ -84,8 +86,8 @@ Gmail with the broader `gmail.modify` scope; over IMAP the password allows
 both, so the server's abilities (MOVE, a marked Trash) are the check. Their
 dry runs still read the mailbox, to check each message, but change nothing. Each takes its instructions from a plan or a
 selection you can see first. The `apply` steps record what they did in a
-log and in `meta.sqlite`, and `restore` also indexes the messages it uploads
-in the backup of the account they went into.
+log and, for offload, in `meta.sqlite`, and `restore` also indexes the
+messages it uploads in the backup of the account they went into.
 
 Who touches what:
 
@@ -99,17 +101,18 @@ Who touches what:
 | `schedule status` | the backups' `runs`, the token files | nothing | none |
 | `count` | the mailbox, the backup | nothing (a line in `runs`) | read-only |
 | `meta` | the `.eml` files; the mailbox, for label and thread details | `meta.sqlite` | read-only |
-| `verify`, `export`, `report` | the backup | `export`: the file you name; the others, nothing | none |
+| `verify`, `export`, `report` | the backup | `export`, and `report` with `--output` or `--csv`: the files you name; `verify`, nothing | none |
 | `hold add`, `release` | the backup | `meta.sqlite` (`holds`), `chain.jsonl` | none |
 | `hold list`, `show` | the backup | nothing | none |
 | `search` | the backups | `search.sqlite` | none |
 | `show` | the backup | nothing; with `--part`, the file you name | none |
+| `mcp` | the backups, `search.sqlite` | nothing | none |
 | `dedup index` | the backups | `dedup.sqlite` | none |
 | `dedup match`, `plan` | `dedup.sqlite` | `dedup.sqlite` (groups); `dedup-plan.csv` | none |
 | `offload plan` | the backup, `rules.toml`; Gmail's search, for rules with a `query` | `offload-plan.csv`, `plans/` | none, or read-only for a `query` |
-| `offload suggest` | the backup, `rules.toml` | nothing (prints rules); with `--append`, `rules.toml`, commented out | none |
-| `dedup apply`, `offload apply` | the plan; the mailbox, to check each message | with `--label`/`--trash`: review marks and Trash in the mailbox; logs; `meta.sqlite` (offload) | read-only for a dry run, modify with `--label`/`--trash` |
-| `restore` | the backup; the mailbox, to look each message up | with `--yes`: the mailbox; `restore-log.csv`; `meta.sqlite` | read-only for a dry run, modify with `--yes` |
+| `offload suggest` | the backup, `rules.toml` | nothing (prints rules); with `--append`, `rules.toml`, commented out | none, or read-only for a `query` |
+| `dedup apply`, `offload apply` | the plan; the mailbox, to check each message | logs, dry runs included; with `--label`/`--trash`: review marks and Trash in the mailbox; `meta.sqlite` (offload) | read-only for a dry run, modify with `--label`/`--trash` |
+| `restore` | the backup; the mailbox, to look each message up | `restore-log.csv`, dry runs included; with `--yes`: the mailbox; `meta.sqlite`; for uploads, the index, files and `chain.jsonl` of the backup restored into | read-only for a dry run, modify with `--yes` |
 | `forget` | the backup; the mailbox, to confirm mail is gone | with `--yes`: the backup (files moved to `_forgotten/`, rows deleted), `chain.jsonl`, the search index, dedup catalogue, plans and logs; `--empty` deletes held runs | read-only |
 
 ## Modules
@@ -131,7 +134,7 @@ mailcellar` and `python -m mailcellar` both work.
 | `backup/commands.py` | `backup` (history-based or full listing), `count`, `meta` (sidecar backfill); the runs log |
 | `backup/gyb.py` | gyb's format: writes `msg-db.sqlite` and `<y>/<m>/<d>/<id>.eml`, reads them back (`iter_backup`, `backup_account`), `prune` (moving files out, with a manifest) for `forget` |
 | `backup/schedule.py` | `schedule`: installs `backup --unattended` as a launchd agent on macOS (a cron line elsewhere), `status` from the sidecars' runs and the token files, `remove`. The decisions (`describe`, `launchd_plist`, `cron_line`, `overdue`) are pure |
-| `backup/verify.py` | `verify`: for each backup, every indexed message's `.eml` exists, parses and matches the content hash in `meta.sqlite`; the two databases agree on which messages exist (`--offloaded`, `--sample`). `backup`'s check of a slice after each run (`verify_next`) also compares each file's bytes with the hash chain (`judge_bytes`). Both are opened read-only; the decisions (`judge`, `judge_bytes`, `select`, `disagreements`) are pure |
+| `backup/verify.py` | `verify`: for each backup, every indexed message's `.eml` exists, parses and matches the content hash in `meta.sqlite`; the two databases agree on which messages exist (`--offloaded`, `--sample`). `backup`'s check of a slice after each run (`verify_next`) also compares each file's bytes with the hash chain (`judge_bytes`), and records its place and a `verify` run in `meta.sqlite`. The checks themselves open both read-only; the decisions (`judge`, `judge_bytes`, `select`, `disagreements`) are pure |
 | `backup/chain.py` | The hash chain (`chain.jsonl`): one link per command that adds to or removes from a backup, appended before the change is committed, and its anchor in `<config>/anchors/`, only to the chain the anchor names (`anchor_problem`); `verify --chain` replays it against every file. `next_link`, `replay`, `compare`, `check_anchor` are pure |
 | `backup/sidecar.py` | The per-account sidecar `meta.sqlite`: schema, migrations, runs, the offload record |
 | `dedup/cli.py` | argparse and one `cmd_*` per subcommand (`index`, `match`, `plan`, `apply`) |
@@ -142,25 +145,26 @@ mailcellar` and `python -m mailcellar` both work.
 | `dedup/apply.py` | Live checks against Gmail, then label or trash; the audit log. Shared with offload. `apply_plan()` reads Gmail's state, `check_row()`/`checked()` decide, and `act()` carries out one account's rows; each returns new frozen `Result`s (the plan rows are never changed) |
 | `dedup/report.py`, `dedup/paths.py` | Text reports; default output locations |
 | `offload/` | `rules.py` (TOML rules), `plan.py` (selection, plan CSV, summary; the messages each protection keeps), `review.py` (`plan --review`: a local HTML page per rule from the plan's results; samples, largest messages, busiest threads and the page itself are pure), `apply.py` (backup checks, the offload record, batch manifests on top of dedup's label → trash loop), `forget.py` (what `forget` can forget, the 30-day hold, scrubbing every derived store; retention, `--due` by the rules' `forget_after`), `suggest.py` (`offload suggest`: draft rules from the bulk report), `cli.py` (`offload`), `forget_cli.py` (the `forget` command) |
-| `restore/` | `sources.py` and `mbox.py` (`--from-mbox`, `--from-folder`: candidates from an mbox file or another gyb folder), `apply.py` (which offloaded messages, narrowed by date, label and sender; backup checks; each message's way back: untrash, already in the mailbox, found by Message-ID, or import; indexing a new ID in the backup), `cli.py` (the command, and the selection options `export` shares), `export.py` (`export`: the same selection copied out read-only as an mbox file or a zip of `.eml` files with an index; the mbox entry, label header and index row are pure), `attachments.py` (`export --attachments`: the attached files alone, with an index), `takeout_labels.py` (Takeout's system-label names in each language, from gyb) |
+| `restore/` | `sources.py` and `mbox.py` (`--from-mbox`, `--from-folder`: candidates from an mbox file or another gyb folder), `apply.py` (which offloaded messages, narrowed by date, label and sender; backup checks; each message's way back: untrash, already in the mailbox, found by Message-ID, or import; indexing a new ID in the backup), `cli.py` (the command, and the selection options `export` shares), `export.py` (`export`: the same selection copied out read-only as an mbox file, a maildir or a zip of `.eml` files with an index; the mbox entry, label header and index row are pure), `attachments.py` (`export --attachments`: the attached files alone, with an index), `takeout_labels.py` (Takeout's system-label names in each language, from gyb) |
 | `hold/` | `holds.py` (legal holds: `Criteria`, `Hold` and `Facts`; `covers()`, `holding()` and `held_now()` decide, pure; `read_facts()` and `held()` read the sidecar; `HoldCheck` is the `local_check` that keeps held mail in Gmail on `offload apply` and `dedup apply`; `add()` and `release()` write the `holds` table and the hash chain), `cli.py` (the command). `forget` (`--deleted` too) and `--empty` ask `held()` before removing anything |
-| `search/` | `index.py` (each message's sender, recipients, subject and readable body into the index, incrementally: `document()` and `changes()` are pure), `query.py` (the query language translated to FTS5 by `fts_query()`; `keep()` for the offload filters and `render()` for a result are pure; `find()` reads), `db.py` (`search.sqlite` schema and migrations), `cli.py` (the command) |
+| `search/` | `index.py` (each message's sender, recipients, subject and readable body into the index, incrementally: `document()` and `changes()` are pure), `query.py` (the query language translated to FTS5 by `fts_query()`; `keep()` for the offload filters and `render()` for a result are pure; `find()` reads), `filters.py` (operators such as `label:` and `has:attachment`, answered from `meta.sqlite`), `db.py` (`search.sqlite` schema and migrations), `cli.py` (the command) |
 | `mcp/` | `protocol.py` (the Model Context Protocol over stdio, pure: `respond()` turns a line into a reply or a `ToolCall`), `tools.py` (the tools' schemas and argument checks, pure; the reads, all `mode=ro`, through `search.query.find()`, `show.view`, `show.thread` and the `report` modules' `build()`, never updating the index), `cli.py` (the command and the stdin loop). Imports nothing that reaches Gmail, IMAP or a token |
 | `show/` | `view.py` (`load()` reads one message's file and what `meta.sqlite` records about it, read-only, importing nothing that reaches Gmail, IMAP or a token; `view()` and the renderers are pure), `thread.py` (`members()` reads a thread's messages from `meta.sqlite`; `chosen()` and `share()`, pure, fit their bodies to one budget), `cli.py` (the command, `--thread` and `--part`) |
-| `report/` | Reports over all accounts' sidecars, attached read-only (`db.py`): `storage` (with each offload batch's space freed, from `offloaded.gone_ms`), `bulk`, `volume`, `threads`, `labels`, `correspondents`, `health`; `senders.py` for one backup; `output.py` formats tables |
+| `report/` | Reports over all accounts' sidecars, attached read-only (`db.py`): `storage` (with each offload batch's space freed, from `offloaded.gone_ms`), `bulk`, `volume`, `threads`, `labels`, `correspondents`, `protections`, `health`; `senders.py` for one backup; `output.py` formats tables |
 
 ## Files on disk
 
 ```
 <config>/                    credentials, owner-only: $MAILCELLAR_CONFIG, else
-                             ~/.config/mailcellar, else ./config (the old place,
-                             gitignored); paths.config_root()
+                             ~/.config/mailcellar, else ./config (the old place);
+                             paths.config_root()
   accounts.toml              folder name → address (work = "alex@example.org")
   <name>/client_secrets.json the account's OAuth client (Desktop app)
   <name>/token-readonly.json  # + authorised_at: when consent was last given
   <name>/token-modify.json    # only with keep_modify_token; otherwise held per run
   <name>/imap.toml           an IMAP account instead: host, port, username, review mode
   <name>/imap-password       its password, owner-only
+  <name>/service-account     marks an account that reads through its domain's key
   service-accounts/<domain>.json  a Workspace domain's service-account key, owner-only
   anchors/<email>.json       each backup's hash-chain anchor: the last link's number and hash
   settings.toml              data_dir: the data root; token_warn_days, keep_modify_token (optional)
@@ -198,7 +202,7 @@ mailcellar` and `python -m mailcellar` both work.
 | Database | Owner | Contents | Versioning |
 |---|---|---|---|
 | `msg-db.sqlite` | `backup/gyb.py` | gyb's exact schema: `messages`, `uids`, `labels` (names), `settings` | fixed (gyb `db_version` 6) — never extended |
-| `meta.sqlite` | `backup/sidecar.py` | per message: parsed fields (incl. sender name, Reply-To, content hash, header key, list headers, In-Reply-To), thread ID, UTC date, size, `parser_version`; attachments (name, type, size, hash) and recipients; label IDs; label catalogue; `history_id`; a `runs` log of every backup and count (and prune, before it ran forget); `offloaded`, mail removed from Gmail on purpose; `restored`, mail put back and its ID now; `holds`, legal holds and their criteria; for an IMAP account, the UID map with each message's flags (`imap_map`), each folder's counters (`imap_folder`) and what review folders hold (`imap_review`) | `SCHEMA_VERSION` + `MIGRATIONS`; rows go stale by `parser_version` |
+| `meta.sqlite` | `backup/sidecar.py` | per message: parsed fields (incl. sender name, Reply-To, content hash, header key, list headers, In-Reply-To), thread ID, UTC date, size, `parser_version`; attachments (name, type, size, hash) and recipients; label IDs; label catalogue; `history_id`; a `runs` log of every backup, its file check and count (and prune, before it ran forget); `offloaded`, mail removed from Gmail on purpose; `forgotten`, mail `forget` took out of the backup (no sender, subject or content); `restored`, mail put back and its ID now; `holds`, legal holds and their criteria; for an IMAP account, the UID map with each message's flags (`imap_map`), each folder's counters (`imap_folder`) and what review folders hold (`imap_review`) | `SCHEMA_VERSION` + `MIGRATIONS`; rows go stale by `parser_version` |
 | `search.sqlite` | `search/db.py` | per message: account, Gmail ID, path, size, date, sender, subject, `text_version`; an FTS5 index of sender, recipients, subject and body that stores no text (`contentless_delete`, SQLite 3.43+) | `SCHEMA_VERSION` + `MIGRATIONS`; `index.TEXT_VERSION` forces a re-read, independent of `PARSER_VERSION` |
 | `dedup.sqlite` | `dedup/db.py` | all accounts' messages (paths relative to `backups.folder`), labels, match groups | `SCHEMA_VERSION` + `MIGRATIONS`; `meta.parser_version` forces a re-parse |
 
@@ -275,11 +279,12 @@ since the plan. Removing the label in Gmail vetoes a message.
    way back: `untrash`, `in gmail`
    (offloaded, already out of Trash), `present` (never offloaded, still
    there), `found` (same Message-ID and content under another ID, from a
-   batched `rfc822msgid:` search), `import`, or `skipped` (unusable
-   backup copy, or the Message-ID held by other content).
+   batched `rfc822msgid:` search), `move into` (with `--into`, over IMAP:
+   restored before, now in another folder), `import`, or `skipped`
+   (unusable backup copy, or the Message-ID held by other content).
 2. **`apply()`** (or, for the dry run, the pure `dry_run()`) returns a
-   `Result` per decision. It untrashes, then uploads with `messages.import` (Date
-   header as the internal date, spam classifier off) 200 messages at a
+   `Result` per decision. It untrashes, moves mail for `--into`, then
+   uploads with `messages.import` (Date header as the internal date, spam classifier off) 200 messages at a
    time. Each success is recorded in the source backup's `restored` table
    at once, so a rerun carries on. Imported messages are indexed under
    their new IDs with `gyb.add_copy()` (a hard link to the old `.eml`) in
@@ -290,10 +295,11 @@ a retried upload returns the same message rather than a copy. A message
 with no Message-ID has nothing to match, so `import_messages` sends it
 again only after a rate limit, which Gmail refuses before acting on; after
 a server error or a timeout it is reported as possibly imported. The old ID
-of an imported message stays in the backup: `sidecar.kept_ids()` protects
-it from `forget --deleted`, and `superseded_ids()` keeps it out of reports and
-dedup. With `--to`, restored rows carry the target account and leave the
-source's offload record alone.
+of an imported message stays in the backup, and `superseded_ids()` keeps it
+out of reports and dedup. `sidecar.kept_ids()` protects it from
+`forget --deleted` if the message was offloaded; otherwise `--deleted` can
+take the old ID, and the copy under the new one stays. With `--to`,
+restored rows carry the target account and leave the source's offload record alone.
 
 **Other sources** (`restore/sources.py`, `restore/mbox.py`): `--from-mbox`
 and `--from-folder` build the same `Candidate`s from an mbox file (a candidate's `span` is where its entry
@@ -324,7 +330,8 @@ that is pure.
 - Nothing is ever permanently deleted from the mailbox (no `batchDelete`,
   no EXPUNGE), and the backup keeps everything unless `forget` is asked
   for. Restore only adds, and skips what the mailbox already has.
-- Every account call checks it reached the expected mailbox.
+- Opening an account through the Gmail API checks it reached the expected
+  mailbox. Over IMAP the only check is that the server accepts the sign-in.
 
 ## Testing
 

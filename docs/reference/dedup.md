@@ -62,6 +62,11 @@ The index, plan and log default to files in `<data root>/dedup/`.
 
 A dry run unless `--label` or `--trash` is given.
 
+The exit status is 0 when the run finishes, even if messages were skipped
+or couldn't be labelled or trashed: the summary and the apply log give each
+one's outcome. It is 1 when the run stops with an error, such as a mailbox
+it can't sign in to, or the plan has nothing to do.
+
 | Option | What it does |
 | --- | --- |
 | `--label [NAME]` | Add the label NAME (default `dedup-redundant`) to removals that pass the checks; it is created if missing |

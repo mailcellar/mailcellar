@@ -65,8 +65,10 @@ Cloud console and create a new one.
   change the mailbox; modify access is asked for only by `dedup apply`,
   `offload apply` and `restore --yes`, and held in memory while that
   command runs, never written to disk (`keep_modify_token = true` in
-  `settings.toml` stores it). A copy of the config folder can read the
-  mailbox, but not change it. A service-account key is read-only:
+  `settings.toml` stores it, and a modify token stored by 0.10 or earlier
+  stays until one of those commands next changes the mailbox). Without a
+  stored modify token, a copy of the config folder can read the mailbox,
+  but not change it. A service-account key is read-only:
   mailcellar refuses any other scope through it.
 - An IMAP password has no read-only form: anyone with the config folder
   of an IMAP account can change its mailbox. mailcellar itself changes
@@ -86,7 +88,9 @@ Cloud console and create a new one.
   backup changed by anything that can't also reach the config folder
   ([the hash chain](https://mailcellar.github.io/mailcellar/reference/backup/#the-hash-chain)).
 - No third party is involved: the OAuth client is your own, and the mail
-  stays on your machine.
+  stays on your machine, unless you connect an AI client with
+  `mailcellar mcp`: what its tools return goes to whoever runs the model
+  ([what reaches the model](https://mailcellar.github.io/mailcellar/reference/mcp/#what-reaches-the-model)).
 
 ## Where mailcellar comes from
 

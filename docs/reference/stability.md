@@ -16,7 +16,8 @@ says so under **Changed** or **Removed**.
   listed in [What changes your mailbox](what-changes-gmail.md).
 - **Exit status.** 0 when everything worked; 1 when something failed or
   was skipped, as each command's page says; 2 for a command line
-  mailcellar can't read.
+  mailcellar can't read. `dedup apply` and `offload apply` exit 0 even
+  when they skipped messages or couldn't change some: their log says which.
 - **Configuration.** `accounts.toml`, `settings.toml` and their keys, an
   IMAP account's `imap.toml` and its keys, where a Workspace domain's
   service-account key goes (`service-accounts/<domain>.json`), the
@@ -34,8 +35,11 @@ says so under **Changed** or **Removed**.
   `_forgotten/` live.
 - **Upgrades are automatic.** A new version migrates the backup's
   databases (`meta.sqlite`, the dedup catalogue and the search index) the
-  first time it opens them, keeps a copy of each `meta.sqlite` beside it
-  (`meta.sqlite.pre-vN`), and never needs a step from you. A migration only
+  first time it opens them to write, and keeps a copy of each `meta.sqlite`
+  beside it (`meta.sqlite.pre-vN`). The next `backup` migrates
+  `meta.sqlite`. Until then, `restore`, `export`, `offload plan`, the
+  reports and some others may ask you to run `mailcellar meta`, which
+  migrates it too. A migration only
   goes forward: an older version won't open a database a newer one has
   migrated, so go back to the copy if you need to.
 - **Files meant for scripts.** `search --format tsv` and `json`, an

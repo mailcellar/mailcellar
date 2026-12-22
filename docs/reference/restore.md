@@ -71,20 +71,25 @@ itself: name `--all`, `--offloaded`, `--batch`, `--rule` or `--id` too.
   threads it by its headers.
 
 Mail deleted from the backup by `forget` can't be restored; a
-selection that includes some says so.
+selection by `--batch`, `--rule` or `--id` that includes some says so.
 
 Restored messages lose the offload label and gain `restored/<date>`
 (`--label NAME` to choose another), so a restore can be found and undone.
+Over IMAP that label is a `$mailcellar-` keyword, added only where the
+server keeps keywords.
 On Gmail, a user label whose name Gmail reserves (such as `Muted`,
 `Archive` or `Bin`) is created as `_Muted` and so on, as gyb does; a label the account
 already has is used as it is. A message with no Date header, or one Gmail
 can't read, is given one from the date the backup recorded, since Gmail
 would otherwise date it at the moment of the restore; the backup's file is
 left as it is, and the log says so (not for `--from-mbox`, which records
-no date). Before uploading, each backup copy is checked against the SHA-256 its
+no date). First, each selected message's backup copy is checked against the SHA-256 its
 hash chain recorded, so a copy changed or damaged since it was backed
 up, headers and links included, is skipped and logged; a backup from before the chain is checked
-by its content hash only. The backup indexes each new ID, sharing the existing `.eml`, so the
+by its content hash only. A message that fails the check is skipped even if
+it is still in Trash and needs no upload. So is one with no current row in
+`meta.sqlite` ("sidecar row is stale" or "not in the sidecar" in the log):
+run `mailcellar meta`, then restore again. The backup indexes each new ID, sharing the existing `.eml`, so the
 next backup doesn't download it again. On Gmail, a message whose Message-ID
 Gmail already holds with *other* content is skipped: Gmail would match the
 upload to that message instead of storing this one. A message with no
@@ -95,9 +100,9 @@ reported as failed, "it may have been imported"; look for it in Gmail
 before running the restore again, which would upload it again.
 
 **Into another account** (`--to`): every message is looked up by
-Message-ID there, and new IDs go into that account's backup. It needs
-modify access to that account (`mailcellar auth ACCOUNT --scope
-modify` for a Gmail account). `--label-prefix P` nests the backed-up user labels under `P/`;
+Message-ID there, and new IDs go into that account's backup. With `--yes`
+it asks for modify access to that account when it runs (for a Gmail
+account). `--label-prefix P` nests the backed-up user labels under `P/`;
 `--strip-labels` restores none, so the messages arrive archived with only
 the `restored/` label.
 
@@ -162,10 +167,12 @@ with `--to`: recorded if the mailbox has it, uploaded otherwise. The
 source is only read. What is uploaded goes into the backup of the account
 restored into, as with `--to`, so a run again finds it there without
 reading it back, and the next `backup` doesn't download it. That backup is
-refused if it isn't where it was (a disk not mounted) or holds the other
-provider's IDs (the account set up with Gmail since an IMAP backup, or the
-other way round); a first backup of the account starts with what is
-restored.
+refused if it isn't where it was (a disk not mounted) or was last made
+through the other provider (the account set up with Gmail since an IMAP
+backup, or the other way round); a first backup of the account starts with
+what is restored. After moving a Gmail account between the Gmail API and
+IMAP, run `mailcellar backup` for it before restoring into it this way or
+with `--to`.
 
 ## Options
 
@@ -182,6 +189,10 @@ account restored into. Without `--yes` it is a dry run.
 | `--id ID` | A message's ID in the backup, offloaded or not (repeatable); with `--offloaded`, only if it was offloaded |
 | `--offloaded` | Every offloaded message |
 | `--all` | Every message in the backup; those still in the mailbox are left alone |
+
+Different ones given together must all match: `--batch` with `--rule` takes
+only that batch's mail from that rule. `--all` can't be combined with
+`--batch`, `--rule` or `--offloaded`. `export` selects the same way.
 
 **Narrowing**, combined with any of the above; all must hold:
 

@@ -155,12 +155,16 @@ checks. Open Gmail and look at the label:
 each message should be an extra copy of one you can see elsewhere.
 
 When you are satisfied, label the rest by leaving out `--limit`, or in
-steps.
+steps with a higher `--limit` each time. Every `--label` run starts from the
+top of the plan, so the same `--limit` takes the same removals again. It also
+puts the label back on a message you removed it from, so finish labelling
+before you remove any.
 
 ## 6. Review in Gmail
 
 The label is the veto. **Remove `dedup-redundant` from any message you want
-to keep**, and `apply --trash` skips it, for good. Messages you leave
+to keep**, and `apply --trash` skips it. That holds until you run
+`apply --label` again, which labels it once more. Messages you leave
 labelled are the ones that will go.
 
 ## 7. Trash
@@ -174,8 +178,10 @@ mailcellar dedup apply --trash --limit 5
 run, so a message whose labels changed since the plan is skipped, and it
 asks once per account: `Move N messages in <account> to Trash? [y/N]`
 (`--yes` skips the question). Trashing takes about a minute for 2,000
-messages, so for tens of thousands run it in the background or with
-`--limit`.
+messages, so for tens of thousands run it with `--limit`, or in the
+background. In the background nobody can answer its question, so add `--yes`;
+it still opens the browser to sign in, unless a modify token is stored
+([Configuration](../reference/configuration.md)).
 
 Each run is appended to `<data root>/dedup/dedup-apply-log.csv`.
 
@@ -189,8 +195,8 @@ mailcellar count
 ```
 
 `count` compares Gmail with the backup. The trashed copies stay in the
-backup, so after Gmail empties its Trash they will show as in the backup but
-not in Gmail.
+backup, so from now on they show as `Only in backup (not in mailbox)`, and
+once Gmail empties its Trash as `of which permanently deleted` too.
 
 **Do not use `forget --deleted` to clear them out unthinkingly.** It
 protects mail that was *offloaded* or restored, because those are recorded
@@ -207,8 +213,10 @@ type the count. See
   delete the label from every message. Nothing else has changed.
 - **After trashing, within 30 days:** open Gmail's Trash and move the
   messages back. Search `label:dedup-redundant in:trash`.
-- **After Gmail emptied the Trash:** the copy is in the backup. Put it back
-  with `mailcellar restore ACCOUNT --id GMAIL_ID`; the ID is in the plan
-  and in the apply log. A copy you removed was a duplicate of one that is
-  still in Gmail, so this is rarely needed. See
+- **After Gmail emptied the Trash:** the copy is in the backup. If the copy
+  that was kept is in another account, put it back
+  with `mailcellar restore ACCOUNT --id GMAIL_ID --yes`; the ID is in the plan
+  and in the apply log. If it is in the same account, `restore` finds the
+  kept copy there and records it, and uploads nothing. A copy you removed was
+  a duplicate of one that is still in Gmail, so this is rarely needed. See
   [Restoring mail](restore.md).

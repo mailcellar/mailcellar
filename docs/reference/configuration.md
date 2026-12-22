@@ -60,9 +60,12 @@ revoke the read-only token too. `keep_modify_token = true` stores the
 modify token like the read-only one, for when signing in on every run is
 a burden.
 
-To move existing backups, move the whole folder and set the new path. Then
+<a id="moving-the-data-root"></a>To move existing backups, move the whole folder and set the new path. Then
 run `mailcellar dedup index` (it records each backup's folder) and re-run
-`mailcellar offload plan` (its plan holds `.eml` paths). `backup --folder`
+`mailcellar offload plan` (its plan holds `.eml` paths). If backups are
+scheduled, run `mailcellar schedule install` again with the options you
+used before: the scheduled job holds the paths of the data root and the
+config folder as they were when it was installed. `backup --folder`
 still overrides the location for one account, but only the data root is
 seen by every tool.
 
@@ -148,12 +151,13 @@ Signs in, or renews consent. It changes nothing in the mailbox.
 | Option | What it does |
 | --- | --- |
 | `ACCOUNT ...` | Accounts (default: every account in `accounts.toml`) |
-| `--scope {readonly,modify}` | Required. `readonly` for backups, counts and reports; `modify` for `dedup apply`, `offload apply` and `restore --yes`, which only stores a token with `keep_modify_token = true` (without it, those commands sign in when they run) |
+| `--scope {readonly,modify}` | Required. `readonly` for backups, counts and dry runs; `modify` for `dedup apply`, `offload apply` and `restore --yes`, which only stores a token with `keep_modify_token = true` (without it, those commands sign in when they run) |
 | `--renew` | Ask for consent again even if the token still works, which starts Google's 7 days afresh for a consent screen in *Testing* status |
 | `--config CONFIG` | Config folder |
 
-Without `--renew`, `auth` signs in only if the token no longer works.
-Other commands that only read (backups, `count`, the reports) use a stored
+Without `--renew`, `auth` signs in only if the token no longer works. The
+exit status is 1 when an account couldn't sign in.
+Other commands that only read the mailbox (backups, `count`, dry runs) use a stored
 modify token when there is no read-only one; `auth --scope readonly` always
 makes a read-only token of its own, which they use from then on.
 mailcellar records when consent was given, shows it in `config` and
@@ -176,7 +180,8 @@ if your tokens don't expire, set `token_warn_days = 0` in `settings.toml`.
 | `--print` | Show what would be installed, and install nothing |
 | `--config CONFIG` | Config folder |
 
-`schedule status` takes `--config`. `schedule remove` takes no options.
+`schedule status` takes `--config`, and exits 1 when it finds a problem,
+such as an overdue or failed backup. `schedule remove` takes no options.
 
 ### `config`
 
@@ -195,7 +200,7 @@ reading the mailbox's state before an apply, trashing, verifying, indexing for
 `search`, exporting, restoring) shows how far it has got on stderr:
 
 ```
-work@example.org: checking: 1,610 of 56,136 (2%), 201/s, 0:08 so far, about 4:31 left
+work@example.org: checking: 2,010 of 56,136 (3%), 201/s, 0:10 so far, about 4:29 left
 ```
 
 On a terminal the line is rewritten in place and ends with how long the

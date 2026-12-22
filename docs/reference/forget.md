@@ -8,7 +8,7 @@ Some mail shouldn't be kept at all, even in the backup. `forget` deletes
 it from the backup, in stages, and only once the mailbox has deleted it
 too: mail you offloaded (`--batch`, `--rule`, `--due`), or mail you
 deleted in the mailbox yourself
-([`--deleted`](#mail-deleted-in-the-mailbox-deleted)). For offloaded mail:
+([`--deleted`](#mail-deleted-in-the-mailbox)). For offloaded mail:
 
 ```bash
 mailcellar forget --batch 2026-01-15-093000          # dry run: what would go
@@ -31,7 +31,7 @@ mailcellar forget --empty --yes                      # delete runs held 30 days
   run again. `--empty` deletes runs held 30 days or more, for good, after
   you type the count. `report health` lists the held runs and
   which are due, and `forget` says so when any are.
-- **Nothing else keeps them.** Their rows leave `msg-db.sqlite` and
+- **The indexes and logs drop them.** Their rows leave `msg-db.sqlite` and
   `meta.sqlite` (attachment names included), the search index and the
   dedup catalogue, and each database is rewritten so their bytes don't
   linger in its free space. Their sender and subject are blanked in the
@@ -41,10 +41,18 @@ mailcellar forget --empty --yes                      # delete runs held 30 days
   rule, date, size, when forgotten and emptied). `count` and
   `report storage` show forgotten mail on a line of its own, and `restore`
   says it can't bring it back.
+- **Copies from an upgrade stay.** An upgrade that migrates `meta.sqlite`
+  leaves a copy of the old one beside it, `meta.sqlite.pre-vN`, with the
+  sender, subject, recipients and attachment names of the mail recorded
+  then. `forget` doesn't change these copies: delete them from
+  `<data root>/<email>/` once you no longer need to go back to the
+  earlier version.
 - **Other copies** are out of mailcellar's reach: any `export` you made, a
   second copy of the data root, Time Machine. The dry run says so, and on a
   Mac whether Time Machine covers the data root.
 - **Legal holds win.** Mail a [hold](hold.md) covers is never forgotten.
+
+<a id="mail-deleted-in-the-mailbox"></a>
 
 ## Mail deleted in the mailbox: `--deleted`
 
@@ -94,7 +102,13 @@ the rules it forgot for, and their `forget_after`.
 
 ## Options
 
-A dry run unless `--yes`, which also asks you to type the count.
+A dry run unless `--yes`, which also asks you to type the count: of
+messages, or with `--empty` of runs. `--undo` acts at once, without `--yes`
+or a count.
+
+The exit status is 1 when `--deleted` is refused, when a mailbox can't be
+reached, or when no held run has the name given to `--undo`. Messages left
+alone, such as those still in Trash or under a hold, don't change it.
 
 | Option | What it does |
 | --- | --- |
