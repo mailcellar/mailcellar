@@ -1,7 +1,7 @@
 # The documentation site, https://mailcellar.github.io/mailcellar/: the guides
 # and docs/architecture.md, built by .github/workflows/docs.yml. The README
 # stays the command reference, linked from the site. To preview it locally:
-#   uvx --exclude-newer 2026-10-11 --from zensical==0.0.69 zensical serve
+#   uvx --exclude-newer 2026-12-18 --from zensical==0.1.7 zensical serve
 site_name: mailcellar
 site_description: Back up Gmail and IMAP mail locally, move old mail out by rule, and keep it searchable and restorable.
 site_url: https://mailcellar.github.io/mailcellar/

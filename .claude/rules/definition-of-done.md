@@ -25,7 +25,7 @@ evidence confirms it. The commands are in `CLAUDE.md` under Commands.
       repo, gyb byte-compatibility, a hash-chain link before any change to
       a backup's messages, one package with `main(argv, prog)` per command,
       the style, output and dependency rules.
-- [ ] `minnel:code-reviewer` run as Review below says, with no Critical
+- [ ] `/minnel:premerge` run as Review below says, with no Critical
       finding outstanding. Until the branch is ready to merge, report this
       item as *pending*, not FAIL.
 
@@ -50,7 +50,7 @@ evidence confirms it. The commands are in `CLAUDE.md` under Commands.
       Markdown renders alike on the site and on GitHub (CONTRIBUTING.md, "The
       documentation site"; `tests/test_docs_markdown.py` checks most of it).
       The strict build passes:
-      `uvx --exclude-newer 2026-10-11 --from zensical==0.0.69 zensical build --strict`.
+      `uvx --exclude-newer 2026-12-18 --from zensical==0.1.7 zensical build --strict`.
       Check the change in the built `site/`, not a Markdown preview.
 - [ ] **Behaviour or design.** README, CONTRIBUTING.md, `docs/reference/` or
       `docs/architecture.md` updated if behaviour or design changed.
@@ -71,11 +71,11 @@ If an item cannot be met, stop and say so rather than working around it.
 
 ## Review
 
-Run the `minnel:code-reviewer` subagent once on the final branch diff before
-merging to `main`, not after every change. It runs before the user's own
-review of each commit and push. Commit its memory notes
-(`.claude/agent-memory/`) on the branch: in a worktree, uncommitted notes are
-lost when the worktree is removed.
+Run `/minnel:premerge`, which starts the `minnel:code-reviewer` subagent, once
+on the final branch diff before merging to `main`, not after every change. It
+runs before the user's own review of each commit and push. Commit its memory
+notes (`.claude/agent-memory/`) on the branch: in a worktree, uncommitted notes
+are lost when the worktree is removed.
 
 Before it runs, record each command this list names that you ran, with its
 result and the commit it ran on (for a run made before committing, the commit
@@ -95,9 +95,8 @@ than one:
   `setup`); the backup format, the hash chain, a schema migration or a parser
   change; or a large diff across modules.
 
-Re-run it only where its description says: on the new commits only, always
-after a Critical fix, otherwise once at most per branch. Check any other fix
-against its finding yourself, and later new work against this list.
+Re-run it only where `/minnel:premerge`'s re-run rules say. Check any other
+fix against its finding yourself, and later new work against this list.
 
 **Trivial branches** skip the review: typo, spelling or grammar fixes to prose
 or comments that change no command, option, figure or described behaviour,

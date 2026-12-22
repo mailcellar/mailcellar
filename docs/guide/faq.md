@@ -71,12 +71,16 @@ servers in December 2026:
   [`mailcellar mcp`](../reference/mcp.md) serves the backup instead,
   offloaded mail included, from your computer, and can't change anything;
   what the client reads still goes to the model it uses.
-- **A Gmail MCP server you run yourself**, such as
-  [gmail-mcp](https://github.com/tcrossland/gmail-mcp), also lets an AI
-  client read live Gmail, with tokens you hold. What it may change or
-  send depends on the server and how you set it up. It too reaches only
-  what Gmail still holds. It suits drafting and acting on current mail;
-  `mailcellar mcp` suits what was offloaded, and the two run side by side.
+- **A Gmail MCP server you run yourself** also lets an AI client read
+  live Gmail, with tokens you hold. [From
+  2027-02-01](https://developers.google.com/workspace/guides/quota-usage-tiers),
+  Google's [terms for AI tools](https://workspace.google.com/terms/ai-tools)
+  appear to rule out one that calls the Gmail API directly: AI agents
+  must use Google's own MCP servers or command-line tool, unless a
+  Workspace administrator certifies the server as internal.
+  [gmail-mcp](https://github.com/tcrossland/gmail-mcp) has stopped
+  development for that reason. Like Google's server, one you run reaches
+  only what Gmail still holds.
 - **Google Takeout:** see [Why not Google
   Takeout?](#why-not-google-takeout) above.
 
