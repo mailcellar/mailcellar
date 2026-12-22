@@ -345,12 +345,24 @@ def test_a_backup_of_the_other_providers_ids_is_not_indexed_into(env, tmp_path, 
     other = tmp_path / "elsewhere"
     commands.backup(Gmail({"s1": message("s1")}), "old@example.org", other)
     con = sidecar.open_meta(env.folder)
-    sidecar.set_state(con, "provider", "imap")  # A's backup holds IMAP IDs; A is now Gmail
+    sidecar.record_provider(con, "imap", "imap")  # A's backup holds IMAP IDs; A is now Gmail
     con.commit()
     con.close()
     with pytest.raises(SystemExit, match="would mix them"):
         run("--from-folder", str(other))
     assert not [c for c in env.calls if c[0] == "import"]
+
+
+def test_gmail_moved_from_imap_to_the_api_is_indexed_into(env, tmp_path):
+    other = tmp_path / "elsewhere"
+    commands.backup(Gmail({"s1": message("s1")}), "old@example.org", other)
+    con = sidecar.open_meta(env.folder)
+    sidecar.record_provider(con, "imap", "gmail")  # Gmail's IDs, last backed up over IMAP
+    con.commit()
+    con.close()
+    assert run("--from-folder", str(other), "--yes") == 0
+    assert len([c for c in env.calls if c[0] == "import"]) == 1
+    assert (sidecar.provider(env.folder), sidecar.id_kind(env.folder)) == ("gmail", "gmail")
 
 
 @pytest.mark.parametrize(

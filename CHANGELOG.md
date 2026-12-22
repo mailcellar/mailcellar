@@ -19,9 +19,13 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - `backup`, and `restore` into the same account, no longer refuse the backup
   of an IMAP account other than Gmail after its `meta.sqlite` was lost and
   made again ([guide](docs/guide/recovery.md)).
-- An IMAP backup of Gmail made before Gmail's own message IDs were used is
-  refused after its `meta.sqlite` was lost too. Before, `backup` downloaded
-  every message again under another ID.
+- `backup` refuses an IMAP backup of Gmail made with 0.24.0 or earlier after
+  its `meta.sqlite` was lost too, rather than download every message again.
+- `restore` with `--to`, `--from-mbox` or `--from-folder` refuses to add mail
+  to such a backup, which made the next `backup` download everything again
+  ([reference](docs/reference/restore.md)).
+- The same options restore into a Gmail account moved between the Gmail API
+  and IMAP without a `backup` first.
 - The recovery guide says how to replace a damaged `.eml` file, and that a
   lost `meta.sqlite` takes your legal holds with it
   ([guide](docs/guide/recovery.md)).

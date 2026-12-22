@@ -855,9 +855,10 @@ def id_kind_by_messages(folder: Path) -> str:
     """
     Whose message IDs the backup holds, by its messages alone: 'imap' if any
     of a sample spread over the backup has an ID made from the message
-    itself (imap.made_from), which Gmail's never are, else 'gmail'. Not by
-    how the account is set up, which may have changed since. Read-only;
-    raises MetaError if the index can't be read.
+    itself (imap.made_from), which Gmail's never are, else 'gmail'; a backup
+    that holds both kinds (Gmail's, downloaded again under its own IDs) is
+    'imap' by the first found. Not by how the account is set up, which may
+    have changed since. Read-only; raises MetaError if the index can't be read.
     """
     from mailcellar import imap
     from mailcellar.backup import gyb

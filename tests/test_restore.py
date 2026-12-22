@@ -605,7 +605,7 @@ def test_restore_into_another_account_whose_backup_holds_the_other_providers_ids
     folder = backup_folder(B)
     commands.backup(other, B, folder)
     con = sidecar.open_meta(folder)
-    sidecar.set_state(con, "provider", "imap")  # B's backup holds IMAP IDs; B is now Gmail
+    sidecar.record_provider(con, "imap", "imap")  # B's backup holds IMAP IDs; B is now Gmail
     con.commit()
     con.close()
     with pytest.raises(SystemExit, match="would mix them"):

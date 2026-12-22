@@ -6,7 +6,8 @@ import time
 import pytest
 
 from fake_imap import FakeImap
-from mailcellar import cli, gmailapi, imap
+from fake_mailbox import FakeMailbox, raw_response
+from mailcellar import cli, gmailapi, imap, mailbox
 from mailcellar.backup import commands as backup_commands
 from mailcellar.backup import gyb, sidecar
 from mailcellar.paths import backup_folder
@@ -550,9 +551,93 @@ def test_restore_into_the_same_account_works_after_meta_was_lost(server):
 def test_restore_from_elsewhere_works_after_meta_was_lost(server, tmp_path):
     assert cli.main(["backup", "home"]) == 0
     lose_meta()
-    source = tmp_path / "more.mbox"
-    source.write_bytes(b"From x\n" + make_eml(msgid="<m@x>") + b"\n")
-    assert cli.main(["restore", "home", "--from-mbox", str(source)]) == 0
+    assert cli.main(restore_from("--from-mbox", tmp_path)) == 0
+
+
+def restore_from(source, tmp_path):
+    """The arguments that restore one message (m@x) into `home` from `source`, made here."""
+    raw = make_eml(msgid="<m@x>")
+    if source == "--from-mbox":
+        file = tmp_path / "more.mbox"
+        file.write_bytes(b"From x\n" + raw + b"\n")
+        return ["restore", "home", source, str(file)]
+    other = "sam@example.com"
+    folder = tmp_path / "gyb" if source == "--from-folder" else backup_folder(other)
+    box = FakeMailbox({"m1": raw_response("m1", body=raw)}, account=other)
+    backup_commands.backup(box, other, folder)
+    if source == "--from-folder":
+        return ["restore", "home", source, str(folder)]
+    root = tmp_path / "config"
+    (root / "other").mkdir()
+    (root / "accounts.toml").write_text(f'home = "{ADDRESS}"\nother = "{other}"\n')
+    return ["restore", "other", "--all", "--to", "home"]
+
+
+SOURCES = ["--from-mbox", "--from-folder", "--to"]
+
+
+@pytest.mark.parametrize("source", SOURCES)
+@pytest.mark.parametrize("meta", ["lost", "kept"])
+def test_restore_from_elsewhere_doesnt_mix_gmails_ids_with_header_ids(
+    server, tmp_path, meta, source
+):
+    assert cli.main(["backup", "home"]) == 0  # header IDs, as before Gmail's own were used
+    if meta == "lost":
+        lose_meta()
+    else:
+        set_state(id_kind=None)  # as an older version left it: provider imap only
+    as_gmail(server)
+    server.writable = True
+    restore = restore_from(source, tmp_path)
+    for args in (restore, [*restore, "--yes"]):  # the dry run says so too
+        with pytest.raises(SystemExit, match="under IDs made from each message's headers"):
+            cli.main(args)
+    with pytest.raises(SystemExit, match="can only be started again"):
+        cli.main(["backup", "home"])  # still: the restore didn't record Gmail's IDs
+    assert rows("SELECT count(*) FROM uids") == [(3,)]
+    assert len(server.folders["INBOX"]["uids"]) == 2  # nothing uploaded
+
+
+@pytest.mark.parametrize("source", SOURCES)
+@pytest.mark.parametrize("meta", ["lost", "the API's"])
+def test_restore_from_elsewhere_into_gmail_over_imap_goes_by_its_ids(
+    server, tmp_path, capsys, meta, source
+):
+    as_gmail(server)
+    assert cli.main(["backup", "home"]) == 0
+    if meta == "lost":
+        lose_meta()
+    else:
+        set_state(provider="gmail", history_id="123")  # moved to IMAP since its last backup
+    server.writable = True
+    assert cli.main([*restore_from(source, tmp_path), "--yes"]) == 0
+    assert rows("SELECT count(*) FROM uids") == [(4,)]
+    capsys.readouterr()
+    assert cli.main(["backup", "home"]) == 0
+    assert "Downloaded 0 messages" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("source", SOURCES)
+def test_restore_from_elsewhere_into_a_gmail_backup_is_refused_on_another_server(
+    server, tmp_path, source
+):
+    given = server.signed_in
+    as_gmail(server)
+    assert cli.main(["backup", "home"]) == 0
+    lose_meta()
+    server.signed_in = given  # the same mail on a server that isn't Gmail
+    server.writable = True
+    with pytest.raises(SystemExit, match="under Gmail's message IDs"):
+        cli.main([*restore_from(source, tmp_path), "--yes"])
+    assert rows("SELECT count(*) FROM uids") == [(3,)]
+
+
+def test_restore_into_the_gmail_api_is_refused_before_signing_in(server, tmp_path, monkeypatch):
+    assert cli.main(["backup", "home"]) == 0  # header IDs
+    (tmp_path / "config" / "home" / gmailapi.IMAP_SETTINGS).unlink()  # now an API account
+    monkeypatch.setattr(mailbox, "open_mailbox", lambda *_a, **_k: pytest.fail("signed in"))
+    with pytest.raises(SystemExit, match="under IDs made from each message's headers"):
+        cli.main(restore_from("--from-mbox", tmp_path))
 
 
 @pytest.mark.parametrize("rebuilt", ["meta", "nothing", "empty"])
@@ -623,4 +708,5 @@ def test_a_date_the_index_cant_give_says_nothing():
     raw = make_eml(msgid="<a@x>")
     made = imap.header_id("<a@x>", 1_784_256_265_000, len(raw))
     assert imap.made_from(made, raw, len(raw), "2026-07-17 02:44:25.120000")  # fractions dropped
-    assert not imap.made_from(made, raw, len(raw), "not a date")
+    for odd in ("not a date", None, 1_784_256_265):
+        assert not imap.made_from(made, raw, len(raw), odd)
