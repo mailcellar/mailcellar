@@ -458,6 +458,45 @@ def forget_modify_token(config_folder: Path, account: str) -> None:
             )
 
 
+def lacks_scope(creds, scope_url: str) -> bool:
+    """
+    Whether Google said which permissions it granted, and this isn't one.
+    Not has_scopes(), which compares with what was asked for. Pure.
+    """
+    granted = creds.granted_scopes
+    if granted is None:
+        return False
+    return scope_url not in (granted.split() if isinstance(granted, str) else granted)
+
+
+def sign_in(client_file: Path, account: str, scope: str):
+    """
+    Credentials from a sign-in in the browser. A consent screen cancelled, or
+    left with the Gmail permission unticked, raises GmailError: oauthlib
+    raises AccessDeniedError for the first and a Warning for the second.
+    """
+    from google_auth_oauthlib.flow import InstalledAppFlow
+    from oauthlib.oauth2 import AccessDeniedError
+
+    scope_url = SCOPES[scope]
+    refused = GmailError(
+        f"{account}: Google did not grant gmail.{scope}. Run the command again "
+        "and tick the Gmail permission on the consent screen."
+    )
+    flow = InstalledAppFlow.from_client_secrets_file(str(client_file), [scope_url])
+    try:
+        creds = flow.run_local_server(port=0, login_hint=account)
+    except AccessDeniedError:
+        raise refused from None
+    except Warning as exc:
+        if scope_url in getattr(exc, "new_scope", [scope_url]):
+            raise  # not about this permission
+        raise refused from None
+    if lacks_scope(creds, scope_url):
+        raise refused
+    return creds
+
+
 def load_credentials(
     config_folder: Path,
     account: str,
@@ -484,7 +523,6 @@ def load_credentials(
     from google.auth.exceptions import RefreshError, TransportError
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
-    from google_auth_oauthlib.flow import InstalledAppFlow
 
     # A Workspace domain with a service-account key: reads go through it.
     if scope == "readonly" and (key := service_account_key(config_folder, account)) is not None:
@@ -505,12 +543,17 @@ def load_credentials(
         creds = Credentials.from_authorized_user_file(str(token_path), [scope_url])
         why = "is not valid"
     if creds is not None and creds.expired and creds.refresh_token:
+        rejected = ""
         try:
             creds.refresh(Request())
         except TransportError as exc:  # not a refusal: signing in again wouldn't help
             raise GmailError(f"{account}: couldn't reach Google for a token ({exc})") from None
         except RefreshError as exc:
-            why = f"was rejected ({exc})"
+            rejected = f"was rejected ({exc})"
+        if not rejected and lacks_scope(creds, scope_url):
+            rejected = "no longer has the Gmail permission"
+        if rejected:
+            why = rejected
             if interactive:
                 ahead = f" To do it ahead of an unattended run: {renew_command(account, scope)}"
                 print(
@@ -536,15 +579,7 @@ def load_credentials(
             "in the browser and tick the Gmail permission."
             + ("" if keep else " The token is held for this run only, never stored.")
         )
-        flow = InstalledAppFlow.from_client_secrets_file(
-            str(config_folder / "client_secrets.json"), [scope_url]
-        )
-        creds = flow.run_local_server(port=0, login_hint=account)
-    if not creds.has_scopes([scope_url]):
-        raise GmailError(
-            f"{account}: Google did not grant gmail.{scope}. Run the command again "
-            "and tick the Gmail permission on the consent screen."
-        )
+        creds = sign_in(config_folder / "client_secrets.json", account, scope)
     if not keep:
         _held[(config_folder, scope)] = creds
         forget_modify_token(config_folder, account)

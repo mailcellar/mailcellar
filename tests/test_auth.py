@@ -132,7 +132,6 @@ def test_rejected_refresh_token_falls_back_to_consent(tmp_path, monkeypatch, cap
     from google_auth_oauthlib import flow as gflow
 
     gmailapi.token_file(tmp_path, "readonly").write_text("{}")
-    scope = gmailapi.SCOPES["readonly"]
 
     class Stale:
         expired, valid, refresh_token = True, False, "r"
@@ -143,8 +142,7 @@ def test_rejected_refresh_token_falls_back_to_consent(tmp_path, monkeypatch, cap
     class Fresh:
         valid = True
 
-        def has_scopes(self, scopes):
-            return scopes == [scope]
+        granted_scopes = None
 
         def to_json(self):
             return json.dumps({"token": "new"})
@@ -184,8 +182,7 @@ def test_readonly_request_reuses_modify_token(tmp_path, monkeypatch):
     class Valid:
         expired, valid = False, True
 
-        def has_scopes(self, scopes):
-            return True
+        granted_scopes = None
 
         def to_json(self):
             return "{}"
@@ -201,29 +198,104 @@ def test_readonly_request_reuses_modify_token(tmp_path, monkeypatch):
     assert gmailapi.token_file(tmp_path, "modify").exists()  # a read never deletes it
 
 
-def test_ungranted_scope_is_an_error(tmp_path, monkeypatch):
-    (tmp_path / "client_secrets.json").write_text("{}")  # a sign-in needs the client
-    from google_auth_oauthlib import flow as gflow
+@pytest.fixture
+def google(monkeypatch):
+    """
+    Google's libraries as they are, with only the browser and the network
+    replaced: google.redirect is what the sign-in page answers, google.reply
+    what the token endpoint does.
+    """
+    import requests
+    from google_auth_oauthlib.flow import InstalledAppFlow
 
-    class Partial:
-        valid = True
+    class Google:
+        redirect, reply = "code=c", {}
 
-        def has_scopes(self, scopes):
-            return False
+    def send(_session, request, **_kwargs):
+        response = requests.Response()
+        response.status_code, response.request, response.url = 200, request, request.url
+        response._content = json.dumps(
+            {"access_token": "t", "token_type": "Bearer", "expires_in": 3600} | Google.reply
+        ).encode()
+        return response
 
-    class Flow:
-        def run_local_server(self, **kwargs):
-            return Partial()
+    def run_local_server(self, **_kwargs):
+        self.redirect_uri = "http://localhost:1/"
+        _url, state = self.authorization_url()
+        self.fetch_token(
+            authorization_response=f"https://localhost:1/?{Google.redirect}&state={state}"
+        )
+        return self.credentials
 
-    monkeypatch.setattr(
-        gflow.InstalledAppFlow,
-        "from_client_secrets_file",
-        classmethod(lambda cls, path, scopes: Flow()),
-    )
-    with pytest.raises(gmailapi.GmailError, match="did not grant gmail.modify") as refused:
-        gmailapi.load_credentials(tmp_path, "a@example.com", "modify")
+    monkeypatch.setattr(requests.Session, "send", send)
+    monkeypatch.setattr(InstalledAppFlow, "run_local_server", run_local_server)
+    return Google
+
+
+CLIENT = {
+    "installed": {
+        "client_id": "id",
+        "client_secret": "s",
+        "auth_uri": "https://accounts.example.com/auth",
+        "token_uri": "https://accounts.example.com/token",
+    }
+}
+
+
+@pytest.mark.parametrize("scope", ["readonly", "modify"])
+@pytest.mark.parametrize(
+    ("redirect", "reply"),
+    [
+        ("code=c", {"scope": ""}),  # the box left unticked
+        ("code=c", {"scope": "openid"}),
+        ("error=access_denied", {}),  # the consent screen cancelled
+    ],
+)
+def test_a_refused_sign_in_is_an_error_and_stores_nothing(tmp_path, google, scope, redirect, reply):
+    (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
+    google.redirect, google.reply = redirect, reply
+    with pytest.raises(gmailapi.GmailError, match=f"did not grant gmail.{scope}") as refused:
+        gmailapi.load_credentials(tmp_path, "a@example.com", scope)
     assert "elete" not in str(refused.value)  # nothing was stored, so there's nothing to delete
-    assert not gmailapi.token_file(tmp_path, "modify").exists()
+    assert not gmailapi.token_file(tmp_path, scope).exists()
+
+
+def test_a_refused_sign_in_leaves_the_other_accounts_to_run(config, google, capsys):
+    for folder in gmailapi.config_accounts(config).values():
+        (folder / "client_secrets.json").write_text(json.dumps(CLIENT))
+    google.reply = {"scope": ""}
+    with pytest.raises(SystemExit) as stopped:
+        auth.main(["--scope", "readonly", "--config", str(config)])
+    assert stopped.value.code == 1
+    accounts = len(gmailapi.config_accounts(config))
+    assert capsys.readouterr().out.count("FAILED — ") == accounts > 1
+
+
+@pytest.mark.parametrize("reply", [{}, {"scope": gmailapi.SCOPES["readonly"]}])
+def test_a_granted_sign_in_is_stored(tmp_path, google, reply):
+    (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
+    google.reply = reply | {"refresh_token": "r"}
+    assert gmailapi.load_credentials(tmp_path, "a@example.com", "readonly").token == "t"
+    assert gmailapi.token_file(tmp_path, "readonly").exists()
+
+
+def expired_token(folder):
+    (folder / "client_secrets.json").write_text(json.dumps(CLIENT))
+    token = {"token": "old", "refresh_token": "r", "client_id": "id", "client_secret": "s"}
+    token |= {"token_uri": "https://accounts.example.com/token", "expiry": "2020-01-01T00:00:00Z"}
+    gmailapi.token_file(folder, "readonly").write_text(json.dumps(token))
+
+
+def test_a_refreshed_token_without_the_permission_asks_again(tmp_path, google, capsys):
+    expired_token(tmp_path)
+    google.reply = {"scope": "openid"}
+    with pytest.raises(gmailapi.NeedsConsent, match="no longer has the Gmail permission"):
+        gmailapi.load_credentials(tmp_path, "a@example.com", "readonly", interactive=False)
+    with pytest.raises(gmailapi.GmailError, match="did not grant"):  # signed in, refused again
+        gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
+    assert "no longer has the Gmail permission; authorising again" in capsys.readouterr().out
+    google.reply = {"scope": gmailapi.SCOPES["readonly"]}
+    assert gmailapi.load_credentials(tmp_path, "a@example.com", "readonly").token == "t"
 
 
 # ── token age, renewing, and the auth command ────────────────────────────────
@@ -260,8 +332,7 @@ class Token:
 
     expired, valid, refresh_token = False, True, "r"
 
-    def has_scopes(self, scopes):
-        return True
+    granted_scopes = None
 
     def to_json(self):
         return json.dumps({"token": "t"})
@@ -598,8 +669,7 @@ def test_old_token_is_moved_to_the_new_name(tmp_path, monkeypatch):
     class Valid:
         expired, valid = False, True
 
-        def has_scopes(self, scopes):
-            return True
+        granted_scopes = None
 
         def to_json(self):
             return json.dumps({"token": "t"})

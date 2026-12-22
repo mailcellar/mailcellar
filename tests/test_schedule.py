@@ -498,8 +498,7 @@ def test_unattended_with_a_working_token_just_runs(tmp_path, no_browser, monkeyp
     class Fine:
         expired, valid = False, True
 
-        def has_scopes(self, scopes):
-            return True
+        granted_scopes = None
 
         def to_json(self):
             return "{}"
@@ -575,8 +574,7 @@ def test_google_out_of_reach_for_one_account_does_not_stop_the_others(
     class Fine:
         expired, valid = False, True
 
-        def has_scopes(self, scopes):
-            return True
+        granted_scopes = None
 
         def to_json(self):
             return "{}"
