@@ -15,7 +15,7 @@ mailcellar: one command for the Gmail backups and what is done with them.
                      the backup, held 30 days first
   mailcellar restore ACCOUNT --batch B | --rule R | --id G | --offloaded | --all
                      | --from-mbox F | --from-folder D
-                     [--to ACCOUNT] [--yes]   put backed-up mail back into Gmail
+                     [--to ACCOUNT] [--yes]   put backed-up mail back into a mailbox
   mailcellar export  ACCOUNT <selection> --to FILE.mbox|FILE.zip|DIR/   copy mail out, read-only
   mailcellar hold    add | list | show | release   legal holds: mail nothing may remove
   mailcellar search  QUERY [ACCOUNT ...] [--offloaded]   find mail in the backups
