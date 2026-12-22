@@ -42,8 +42,9 @@ keep stable is in [What stays stable](docs/reference/stability.md).
   error naming it rather than a traceback.
 - `mailcellar --help` lists `offload suggest`, `report protections`,
   `forget --deleted` and `export` to a maildir.
-- "Google did not grant gmail.…" no longer says to delete a token file: run
-  the command again and tick the permission.
+- A Google sign-in cancelled, or with the Gmail permission left unticked, says
+  "Google did not grant gmail.…" and what to do, rather than a traceback, and
+  the other accounts still run.
 - The `fzf` example restores the right message when a sender or subject is
   empty.
 
