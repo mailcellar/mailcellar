@@ -38,6 +38,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
   forgotten mail until you delete it.
 - `hold add` and `hold list` count every message a hold keeps, not only those
   no earlier hold covers.
+- A data root that can't be created, as on a disk that isn't mounted, gives an
+  error naming it rather than a traceback.
 - The `fzf` example restores the right message when a sender or subject is
   empty.
 

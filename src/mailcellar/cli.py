@@ -364,6 +364,24 @@ def configure_logging(level: int = logging.INFO) -> None:
     root.propagate = False
 
 
+def _make_data_root() -> None:
+    """Create the data root for a command that writes there, or exit saying why it can't be."""
+    from mailcellar.paths import data_root, make_data_root
+
+    try:
+        data = data_root()
+    except ValueError:
+        return  # a bad settings.toml: the command reports it its own way
+    try:
+        make_data_root(data)
+    except OSError as exc:
+        sys.exit(
+            f"error: can't create the data root {data}: {exc.strerror} ({exc.filename}). "
+            "If it is on another disk or a share, check that it is mounted; "
+            "`mailcellar config` shows where it is set."
+        )
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     level = logging.INFO
@@ -390,12 +408,7 @@ def main(argv=None) -> int:
         )
         return 2
     if name not in READS_ONLY and not any(a in ("-h", "--help") for a in rest):
-        from mailcellar.paths import make_data_root
-
-        try:
-            make_data_root()
-        except ValueError:
-            pass  # a bad settings.toml: the command reports it its own way
+        _make_data_root()
     from mailcellar.backup.chain import AnchorMismatch
 
     try:
