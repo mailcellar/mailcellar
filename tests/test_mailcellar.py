@@ -7,7 +7,7 @@ import pytest
 
 from fake_mailbox import FakeMailbox, raw_response
 from mailcellar import cli, gmailapi
-from mailcellar.backup import commands
+from mailcellar.backup import commands, schedule
 from mailcellar.paths import CONFIG_ENV, DATA_ENV, config_root, config_setting, make_data_root
 
 A, B = "a@x.com", "b@y.com"
@@ -256,6 +256,21 @@ def test_a_bad_setting_is_an_error_not_a_traceback(
     with pytest.raises(SystemExit) as stopped:
         cli.main(command.split())
     assert str(stopped.value).startswith("error: ") and message in str(stopped.value)
+
+
+def test_a_bad_setting_does_not_stop_a_command_that_never_reads_it(tmp_path, monkeypatch):
+    (config := tmp_path / "conf").mkdir()
+    (config / "settings.toml").write_text("data_dri = 'x'\n")
+    monkeypatch.setenv(CONFIG_ENV, str(config))
+    monkeypatch.delenv(DATA_ENV, raising=False)
+    monkeypatch.setattr(schedule.Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr(schedule.sys, "platform", "darwin")
+    monkeypatch.setattr(schedule, "launchctl", lambda *args: (0, ""))
+    plist = schedule.plist_path(tmp_path)
+    plist.parent.mkdir(parents=True)
+    plist.write_text("")
+    assert cli.main(["schedule", "remove"]) == 0
+    assert not plist.exists()
 
 
 def test_an_existing_data_root_keeps_its_mode(tmp_path):
