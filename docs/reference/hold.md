@@ -56,7 +56,9 @@ later.
 ### `hold add NAME [ACCOUNT ...]`
 
 Places a hold on the backups named (default: all). The name is letters,
-digits, `.`, `_` and `-`, unique among the holds in force.
+digits, `.`, `_` and `-`, unique among the holds in force. A backup that
+already has a hold in force by that name is left as it is, and the exit
+status is 1.
 
 | Option | What it does |
 | --- | --- |
@@ -65,12 +67,14 @@ digits, `.`, `_` and `-`, unique among the holds in force.
 | `--after DATE` | Mail from this date on: YYYY-MM-DD (UTC), or a time ago (`90d`, `3w`, `6m`, `2y`) |
 | `--before DATE` | Mail older than this |
 | `--label NAME` | Mail with this user label |
-| `--id GMAIL_ID` | A message, whatever the rest says (repeatable) |
+| `--id ID` | A message, by its ID in the backup (Gmail's, or an IMAP account's), whatever the rest says (repeatable) |
 | `--until DATE` | End the hold then (YYYY-MM-DD); default: until released |
 
 ### `hold list [ACCOUNT ...]`
 
-The holds in force, with how many messages each keeps now.
+The holds in force, with how many messages each keeps now. A message under
+several holds counts only for the first of them, here and in what `hold add`
+prints; `hold show` and `report health` count each hold in full.
 
 | Option | What it does |
 | --- | --- |

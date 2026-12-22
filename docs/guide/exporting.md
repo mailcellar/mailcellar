@@ -7,7 +7,7 @@ description: "Export mail from the backup to an mbox file, a maildir or a zip of
 `mailcellar export` copies a selection of the backup out of mailcellar, to a
 file you can open elsewhere. Use it to read old mail in a desktop mail client,
 to hand mail to an accountant or a lawyer, or to keep a second copy of
-offloaded mail. It changes nothing in Gmail or the backup, and needs no Gmail
+offloaded mail. It changes nothing in the mailbox or the backup, and needs no
 sign-in. Every option is in the reference
 ([Exporting mail](../reference/export.md)).
 
@@ -29,14 +29,15 @@ expect.
 ## Choosing the mail
 
 The selection is the same as for `restore`: say which messages (`--batch`,
-`--rule`, `--id`, `--offloaded` or `--all`), then narrow them. Values for one
+`--rule`, `--id`, `--offloaded` or `--all`), then narrow them. `export` also
+takes `--hold NAME`, the mail a [legal hold](legal-holds.md) keeps. Values for one
 narrowing option are alternatives, and every option you give must hold.
 
 ```bash
 # everything from 2024
 mailcellar export personal --all --after 2024-01-01 --before 2025-01-01 --to ~/mail-2024.zip
 
-# what one offload batch took out of Gmail
+# what one offload batch took out of the mailbox
 mailcellar export personal --batch 2026-01-15-093000 --to ~/batch.mbox
 
 # one company's mail, and the mail with one label
@@ -103,8 +104,9 @@ too. With a name ending `/` instead of `.zip`, the files go in a folder.
 
 ## Browsing and searching your mail
 
-mailcellar has no mail viewer: `mailcellar search` finds mail and says
-where its file is. Two free tools can show and search what you keep.
+`mailcellar search` finds mail and says where its file is, and
+`mailcellar show` prints a message or its thread. mailcellar has no mail
+client of its own to browse in. Two free tools can show and search what you keep.
 
 **[Bichon](https://github.com/rustmailer/bichon)**, a self-hosted archive
 with a web interface, can import an mbox export:
@@ -123,7 +125,7 @@ export. Its first sign-in is a default password: change it, and if you
 run it in Docker, publish its port only on this machine
 (`-p 127.0.0.1:15630:15630`).
 
-**[notmuch](https://notmuch.org/)** indexes a backup folder directly, with
+**[notmuch](https://notmuchmail.org/)** indexes a backup folder directly, with
 no export. Give it a configuration of its own, with its database outside
 the data root and file renaming turned off, so it never writes to the
 backup or renames a file in it:
@@ -156,7 +158,7 @@ N messages have no .eml file in the backup and were left out, e.g. <ID>. Run mai
 
 The rest of the export is complete, but the command ends with exit status 1 so
 a script notices. `mailcellar verify` lists the missing files; for mail still
-in Gmail, `mailcellar backup` downloads them again (see
+in the mailbox, `mailcellar backup` downloads them again (see
 [Recovering](recovery.md#a-damaged-or-lost-data-root)). Then export again
 under a new name.
 

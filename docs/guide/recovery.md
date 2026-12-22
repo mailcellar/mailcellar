@@ -35,7 +35,7 @@ tick the Gmail permission; the command then carries on. On a machine with
 no browser, or from a scheduled job, authorise ahead of time:
 
 ```bash
-mailcellar auth ACCOUNT --scope readonly   # for backup, count, meta, reports
+mailcellar auth ACCOUNT --scope readonly   # for backup, count, meta, dry runs
 ```
 
 Apply and `restore --yes` sign in for modify access each time they run, so
@@ -48,8 +48,8 @@ named. To avoid the error, renew a token that is getting old before it runs
 out: add `--renew`, which asks for consent again and starts Google's 7 days afresh.
 mailcellar warns when a token is 5 days past consent, and `mailcellar config`
 and `report health` show how old each one is. If it ends with `Google did not grant gmail.…`, the Gmail
-permission box was not ticked; delete the token file it names, in the
-account's folder in the config folder, and run it again. To stop the weekly
+permission box was not ticked; delete the token file it names, if there is
+one in the account's folder in the config folder, and run it again. To stop the weekly
 sign-in, publish the app (*In production*) as the Google Cloud guide
 describes.
 
@@ -91,7 +91,7 @@ after the same backup checks, and the rest of the plan carries on. It says
 
 **`restore --yes`.** Run it again. Each message is recorded in the backup's
 `meta.sqlite` as it succeeds, and the next run leaves alone what is already
-back, looking each message up in Gmail again; one restored but deleted
+back, looking each message up in the mailbox again; one restored but deleted
 since goes back again. Gmail matches an upload to the
 message that already holds its Message-ID, so a retried upload returns the
 same message, not a second copy. The one exception is a message with no
@@ -127,10 +127,10 @@ with files from the damaged folder. Then:
 ```bash
 mailcellar config               # the folder is found; each account's state looks right
 mailcellar verify --chain       # an older copy: "anchor doesn't match the chain"
-mailcellar backup               # catches up with what Gmail gained since the copy
+mailcellar backup               # catches up with what the mailbox gained since the copy
 mailcellar meta                 # fills meta.sqlite for anything it lacks
 mailcellar dedup index          # rebuilds the dedup index
-mailcellar count                # compare Gmail with the backup
+mailcellar count                # compare the mailbox with the backup
 ```
 
 A copy older than the last command that changed a backup has a hash chain
@@ -140,32 +140,42 @@ someone rewrote. When `verify --chain` reports only that, move each such
 account's anchor (`<config>/anchors/<email>.json`) aside, keeping it, and
 the next link `backup` records anchors the copy's chain.
 
-`backup` after an older copy reads Gmail's history from where the copy
-stopped, or lists everything if that history is gone; either way it
-catches up. `dedup.sqlite` is only an index, so `dedup index`
+`backup` after an older copy reads what changed from where the copy
+stopped, or lists everything if the server no longer has that (Gmail's
+history through the API, say); either way it catches up. `dedup.sqlite` is only an index, so `dedup index`
 rebuilds it from the backups.
 
 One thing an older copy cannot know: mail you offloaded **after** the copy
 was made. Those messages are in the backup (they were downloaded earlier)
-but not recorded as offloaded, so once Gmail has emptied its Trash,
+but not recorded as offloaded, so once the mailbox has emptied its Trash,
 `forget --deleted` would offer to take them out of the backup as if you had
 deleted them. Do not confirm that. Read what
 `backup` and `count` say, and compare against the batch manifests if you
-kept them, before using `--deleted`.
+kept them, before using `--deleted`. A legal hold placed after the copy is
+missing too: place it again with `mailcellar hold add`.
 
 **Only some files are damaged.** `mailcellar verify` lists them: files that
 are missing, do not parse or no longer match their recorded content hash,
 and offloaded mail missing from the index (`--offloaded` checks just that
 mail, which has no other source). It changes nothing.
 
-- A missing or unreadable `.eml` file: `backup` downloads it again while
-  the message is in Gmail; the backup counts a message as present only if
-  its file exists.
-- A damaged or deleted `meta.sqlite`: `mailcellar meta` rebuilds the parsed
-  fields from the `.eml` files. It cannot rebuild the records of what was
-  offloaded or restored (the batch manifests in `offload/batches/` keep a
-  readable copy of the offloads, but nothing reads them back in). Restore
-  the file from a copy if you have one.
+- A missing `.eml` file: `backup` downloads it again while the message is
+  in the mailbox.
+- A damaged `.eml` file: `backup` counts a message as present if its file
+  exists, so it doesn't replace a damaged one. Move the file out of the
+  data root, keeping it, then run `backup`, which downloads the message
+  again while it is in the mailbox. If it isn't, as with offloaded mail,
+  put the file back from a copy of the data root.
+- A damaged or deleted `meta.sqlite`: restore the file from a copy if you
+  have one. Without a copy, move a damaged file aside, and `mailcellar meta`
+  rebuilds the parsed fields from the `.eml` files. It cannot rebuild the
+  records of what was offloaded, restored or forgotten (the batch manifests
+  in `offload/batches/` keep a
+  readable copy of the offloads, but nothing reads them back in), or your
+  legal holds. Place each hold again with `mailcellar hold add` before you
+  offload, remove duplicates or forget anything: until then nothing is held.
+  And don't confirm `forget --deleted`, which would offer to take offloaded
+  mail out of the backup.
 - A damaged `msg-db.sqlite`, the gyb index, is the hardest case. Restore it
   from a copy together with its `.eml` files.
 - Mail that `forget` took out is held in `<data root>/_forgotten/` until
@@ -177,13 +187,14 @@ mail, which has no other source). It changes nothing.
 - Plans and logs are only working files. Make a new plan with `dedup plan`
   or `offload plan`.
 
-**What is lost without a copy.** Mail that is still in Gmail is not lost: a
+**What is lost without a copy.** Mail that is still in the mailbox is not lost: a
 new `backup` downloads it again, once you move the account's hash chain
 anchor (`<config>/anchors/<email>.json`) aside, since `backup` won't start
 afresh where it has backed up before. Mail that was **offloaded** exists only in
-the backup once Gmail has emptied its Trash, 30 days after the offload. If
-the backup is lost and there was no other copy, that mail is gone. Within
-the 30 days, open Gmail's Trash and move the messages back by hand. This is
+the backup once the mailbox has emptied its Trash (Gmail does 30 days after
+the offload, an IMAP server when it or a mail client chooses). If
+the backup is lost and there was no other copy, that mail is gone. Before
+then, open the mailbox's Trash and move the messages back by hand. This is
 the reason `offload apply --trash` reminds you to keep a second copy of the
 data root, and why you should.
 

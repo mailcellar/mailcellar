@@ -37,6 +37,7 @@ renamed on the way in. `mailcellar config` shows where the data root is.
 
 ```bash
 mailcellar config        # the data root, and each account's state
+mkdir -p -m 700 "<data root>"   # a new install doesn't have it yet
 cp -a /path/to/GYB-GMail-Backup-alex@example.com \
       "<data root>/alex@example.com"
 ```

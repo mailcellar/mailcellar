@@ -19,9 +19,9 @@ uv run pytest -m mcp_client               # mcp against the MCP SDK's client (uv
 uv run ruff format && uv run ruff check   # format, then lint; both must pass
 ```
 
-CI runs the same three checks on every push and pull request, on Python 3.14
-and 3.15 ([.github/workflows/ci.yml](.github/workflows/ci.yml)). Read
-[docs/architecture.md](docs/architecture.md) first.
+CI runs the same three checks on every pull request and push to `main`, on
+Python 3.14 and 3.15 ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+Read [docs/architecture.md](docs/architecture.md) first.
 
 ## Rules for changes
 
@@ -56,9 +56,9 @@ and 3.15 ([.github/workflows/ci.yml](.github/workflows/ci.yml)). Read
 - **The backup format stays gyb's,** byte for byte (`backup/gyb.py`).
   New per-message data goes in `meta.sqlite`, never in `msg-db.sqlite`.
 - **Schema changes** go through `SCHEMA_VERSION` and `MIGRATIONS`
-  (`backup/sidecar.py`, `dedup/db.py`), and migrations must be safe to
-  run twice. Bump `message.PARSER_VERSION` when `parse_message()` output
-  changes.
+  (`backup/sidecar.py`, `dedup/db.py`, `search/db.py`), and migrations must
+  be safe to run twice. Bump `message.PARSER_VERSION` when
+  `parse_message()` output changes.
 - **Layout:** all code lives in `src/mailcellar/`. Each command's module
   exposes `main(argv, prog)` and the top-level `cli.py` dispatches to it.
 - **Style:** decisions are pure functions over frozen values; I/O stays in
@@ -94,8 +94,9 @@ Co-Authored-By: <model or agent> <address>   (only if AI helped)
   `test`, `refactor`, `perf`, `build` (`pyproject.toml`, `uv.lock`), `ci`,
   `chore`.
 - **Scopes,** optional: `backup`, `dedup`, `offload`, `restore`, `export`,
-  `search`, `report`, `setup`, `hold`, `gmailapi`, `imap`, `mailbox`,
-  `message`, `cli`, `paths`. A `docs` commit takes the command its page
+  `search`, `report`, `setup`, `hold`, `forget`, `show`, `mcp`, `verify`,
+  `schedule`, `auth`, `gmailapi`, `imap`, `mailbox`, `message`, `cli`,
+  `paths`. A `docs` commit takes the command its page
   documents, or `guide`, `reference`, `readme` or `changelog` for a change
   across pages.
 - **Summary** at most 72 characters.
@@ -121,9 +122,9 @@ Co-Authored-By: <model or agent> <address>   (only if AI helped)
 [`mkdocs.yml`](mkdocs.yml): pull requests that touch them build it in strict
 mode (a broken link fails), and pushes to `main` deploy it. A new guide goes in
 `docs/guide/` and in `mkdocs.yml`'s `nav`. Every command and option is
-documented in `docs/reference/` (one page per command); guides link there for
-options instead of repeating them. Links from a guide to the README use its
-GitHub address, so they work on GitHub and on the site.
+documented in `docs/reference/` (a page may cover several commands); guides
+link there for options instead of repeating them. Links from a guide to the
+README use its GitHub address, so they work on GitHub and on the site.
 
 Every page is read in both places: the site is built with Python-Markdown,
 and GitHub renders CommonMark, which read some Markdown differently. Write

@@ -16,8 +16,10 @@ Checks that paid off reviewing a new MCP tool (`report`, feat/report-tool, 2026-
   output columns for Subject/Sender/Name/Filename.
 - **"Loads no token code" is only tested for what the e2e test calls.**
   `test_the_server_end_to_end_..._loads_no_token_code` checks `sys.modules` after the
-  requests it sends. A new code path with lazy imports (report `bulk.review_labels` imports
-  `offload.apply` and `dedup.apply`) is unchecked unless the e2e test calls it. Probe with
+  requests it sends. As of 2026-12-22 those are search (a word, and `is:bulk label:a`),
+  read_message and every report, but not list_accounts or read_thread. A new code path with
+  lazy imports (as `bulk.review_labels` imports `offload.apply` and `dedup.apply`) is
+  unchecked unless the e2e test calls it. Probe with
   `uv run python -I -c` importing the path and printing matching `sys.modules` (imports
   only, touches no data).
 - **Defaults vs the CLI.** When a tool claims "the CLI's defaults", compare against the

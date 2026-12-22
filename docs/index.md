@@ -45,7 +45,8 @@ mailcellar count alex           # what the mailbox has against what the backup h
   `verify --chain` shows it unchanged, and `export` hands it over, or just its
   attachments ([Holds](guide/legal-holds.md), [Exporting](guide/exporting.md)).
 - **Mail you mustn't keep.** `forget` removes it from the backup, and a
-  rule's `forget_after` does so on a schedule ([Forgetting mail](reference/forget.md)).
+  rule's `forget_after` sets when its mail is due for `forget --due` to
+  remove ([Forgetting mail](reference/forget.md)).
 
 ## What it does
 
@@ -55,7 +56,9 @@ mailcellar count alex           # what the mailbox has against what the backup h
   look in your mail client, then trash. The backup is checked for every
   message before it goes, and nothing is ever deleted permanently.
 - **Find and restore**: search the backups, offloaded mail included, and
-  put mail back into the same account or another.
+  put mail back into the same account or another. An AI client can search
+  and read them too, read-only, through the Model Context Protocol (MCP)
+  ([Asking an AI client about your mail](guide/ai-client.md)).
 - **Deduplicate, export and report**: remove duplicate copies within and
   across accounts, copy mail out (an mbox, a zip, a maildir, or just the
   attachments), and see what takes up the space.

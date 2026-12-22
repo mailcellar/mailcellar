@@ -5,8 +5,9 @@ metadata:
   type: project
 ---
 
-Pitfalls found reviewing `.claude/hooks/pytest-in-tests.py` (first review 2026-12-12 at commit
-5cedb1f; re-review the same day of the uncommitted rewrite; recheck against the current code):
+Pitfalls found reviewing `.claude/hooks/pytest-in-tests.py` (reviewed 2026-12-12; the
+rewrite those reviews led to landed as 5d56eae, and the hook's docstring lists the gaps it
+leaves on purpose):
 
 - **Worktrees.** The user works in desktop-app worktree sessions under `.claude/worktrees/<name>/`.
   There, per Claude Code's worktree docs ("What worktrees share with the main checkout"),

@@ -21,6 +21,8 @@ Otherwise 1, in any of these cases:
 - an account failed (with several accounts, the others still run);
 - downloads failed (the next run fetches them), or the check after the
   backup found a damaged file;
+- an IMAP server couldn't read some folders;
+- `meta` couldn't parse a file, or a lookup in the mailbox failed;
 - `count` found mail missing from the backup;
 - `verify` found a problem.
 
@@ -80,7 +82,8 @@ them too. [`mailcellar restore`](restore.md) puts mail back into its mailbox.
 ## Options
 
 Accounts are named by address, config name or a unique part of an address;
-with none named, every account in `accounts.toml`.
+with none named, every account in `accounts.toml` (for `verify`, every
+backup in the data root).
 
 ### `backup`
 
@@ -95,7 +98,7 @@ with none named, every account in `accounts.toml`.
 | `--config CONFIG` | Config folder (default `~/.config/mailcellar`, or `$MAILCELLAR_CONFIG`) |
 
 An account that has been backed up before (its hash chain anchor is in the
-config folder) but has no backup in the folder is refused, and nothing is
+config folder) but has no backup in the folder is refused, and no backup is
 created there: most likely the data root is on a volume that isn't
 mounted. To start a new backup in that place on purpose, move
 `<config>/anchors/<email>.json` aside first.
@@ -162,7 +165,7 @@ now and then, and compare.
 | `verify` | When you run it | Every file with `meta.sqlite`, and the two databases | Damage, and databases out of step |
 | `verify --chain` | When you run it | Every file with the chain, and the chain with the anchor | Any file changed, missing or added outside those commands, and a rewritten chain |
 | `report health` | When you run it | The chain with the anchor, reading no file | A rewritten or edited chain |
-| `restore` | Each message it uploads | The copy with the chain | A changed copy, which it doesn't upload |
+| `restore` | Each message selected | The copy with the chain | A changed copy, which it skips |
 | A command that adds a link | Every time | The chain's end with the anchor | A rewritten chain, which it refuses |
 | `schedule status` | When you run it | The chain's end with the anchor | A backup the next run will refuse |
 

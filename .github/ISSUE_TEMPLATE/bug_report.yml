@@ -38,7 +38,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: "`git rev-parse --short HEAD` in your checkout, or the release"
+      description: "`mailcellar --version`, or `git rev-parse --short HEAD` in a checkout"
     validations:
       required: true
   - type: input

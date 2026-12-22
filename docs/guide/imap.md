@@ -50,9 +50,9 @@ provider's account settings and give that to `setup`.
 
 | Provider | Server (`--imap`) | Note |
 | --- | --- | --- |
-| iCloud Mail | `imap.mail.me.com` | `--username` with the part of the address before `@` (Apple: the full address if that fails); it has no MOVE, so offload and dedup are refused and restore only uploads |
-| Yahoo Mail | `imap.mail.yahoo.com` | it keeps no custom keywords: add `--review folder` to offload |
-| Fastmail | `imap.fastmail.com` | not yet tried with mailcellar |
+| iCloud Mail | `imap.mail.me.com` | `--username` with the part of the address before `@` (Apple: the full address if that fails); it has no MOVE (checked 2026-11-02), so offload and dedup are refused and restore only uploads |
+| Yahoo Mail | `imap.mail.yahoo.com` | it keeps no custom keywords (checked 2026-11-02): add `--review folder` to offload |
+| Fastmail | `imap.fastmail.com` | not yet tried with mailcellar (as of 2026-10-27) |
 | Gmail | `imap.gmail.com` | the quickest start: no Google Cloud project, only an app password (needs 2-Step Verification); [compared with the API](#gmail-over-imap-or-through-the-api). Gmail limits IMAP to about 2,500 MB of downloads a day, so a first backup of a larger mailbox slows partway ([Gmail's daily limits](#gmails-daily-limits)) |
 
 Outlook.com and Microsoft 365 want OAuth over IMAP (XOAUTH2), which
@@ -178,7 +178,7 @@ lists every message once, and downloads only what is new.
 #### Gmail's daily limits
 
 Google limits how much mail one account moves over IMAP in a day: about
-2,500 MB downloaded and 500 MB uploaded
+2,500 MB downloaded and 500 MB uploaded, as of 2026-11-01
 ([Gmail bandwidth limits](https://knowledge.workspace.google.com/admin/gmail/gmail-bandwidth-limits),
 written for Google Workspace; the limits "may change without notice").
 A first backup of a larger mailbox goes past it partway. Gmail gives no
@@ -287,7 +287,9 @@ folders when restoring a Takeout mbox.
 **"refused the login":** the password, or the username, is wrong; many
 providers need an app password for IMAP. Run `setup` again: nothing was
 written, and a later run replaces the password. Only a different host,
-port, username or CA file needs `--force`, since it changes `imap.toml`.
+port, username, CA file or `--review` mode needs `--force`, since it
+changes `imap.toml`. `setup ACCOUNT --review MODE`, without `--imap`,
+doesn't.
 
 **"set up as a Gmail account":** the address already has an OAuth client
 or a token, and its backup holds Gmail's message IDs, which over IMAP

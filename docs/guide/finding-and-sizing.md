@@ -42,7 +42,9 @@ The exit status is 1 when nothing matches.
 
 ### From a result to the message
 
-- **Read it.** The `.eml` file opens in any mail client.
+- **Read it.** The result prints the `mailcellar show ACCOUNT ID` command
+  that prints the message; add `--thread` for the whole conversation. The
+  `.eml` file opens in any mail client.
 - **Put it back in the mailbox.** For offloaded mail the result prints the
   `mailcellar restore ACCOUNT --id …` command that does it. See
   [Restoring mail](restore.md).
@@ -60,13 +62,15 @@ Any picker that reads lines can choose from it; with
 ```bash
 mailcellar search "invoice 2024" --format tsv \
   | fzf -m --delimiter '\t' --with-nth 1,2,3 --preview 'cat {6}' \
-  | while IFS=$'\t' read -r _ _ _ account id _ _ _; do
+  | cut -f4,5 \
+  | while IFS=$'\t' read -r account id; do
       mailcellar restore "$account" --id "$id"      # a dry run: add --yes to restore
     done
 ```
 
 `--with-nth 1,2,3` shows the date, sender and subject, `--preview` shows the
-message, and `-m` lets you choose several with Tab. Mail the mailbox still
+message, and `-m` lets you choose several with Tab. `cut -f4,5` keeps the
+account and ID of each line chosen. Mail the mailbox still
 has is left alone, so the dry run says what is missing from it. `export
 "$account" --id "$id" --to …` in the loop copies them out instead. skim,
 gum, peco and fzy read the same lines. `--format json` prints one JSON object per line, for
@@ -111,6 +115,8 @@ Which report answers which question:
 | Which threads are huge, or are in both accounts? | `threads` |
 | Which labels do I use, and what is unlabelled? | `labels` |
 | Who do I write to, and who writes to me? | `correspondents` |
+| Who sends the most to one account, by sender and domain? | `senders` |
+| Which messages would an offload rule's `keep` protect, and why? | `protections` |
 | Is the backup complete and recent? | `health` |
 
 A few uses:

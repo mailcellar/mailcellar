@@ -12,6 +12,19 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - The FAQ says Google's terms appear to rule out Gmail MCP servers that call
   the Gmail API directly from 2027-02-01
   ([FAQ](docs/guide/faq.md#how-does-it-compare-with-other-tools)).
+- The reference gives the exit status of more commands; `dedup apply` and
+  `offload apply` exit 0 even when some messages failed.
+
+### Fixed
+- The recovery guide says how to replace a damaged `.eml` file, and that a
+  lost `meta.sqlite` takes your legal holds with it
+  ([guide](docs/guide/recovery.md)).
+- The guides say to run `schedule install` again after moving the data root.
+- The dedup guide says a later `apply --label` puts back a label you removed.
+- The `forget` reference says a `meta.sqlite.pre-vN` copy keeps the details of
+  forgotten mail until you delete it.
+- The `fzf` example restores the right message when a sender or subject is
+  empty.
 
 ## 0.32.1 (2026-12-12)
 

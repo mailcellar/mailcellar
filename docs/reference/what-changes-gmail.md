@@ -4,16 +4,17 @@ description: "The few mailcellar commands that change a Gmail or IMAP mailbox, w
 
 # What changes your mailbox
 
-Everything is read-only except these, and each one asks for confirmation
-or stages its changes:
+Everything is read-only except these, and each one but `forget --undo` asks
+for confirmation or stages its changes:
 
 | Command | What it changes | Access |
 |---|---|---|
 | `dedup apply --label` / `offload apply --label` | adds a review label to the planned messages | modify |
 | `dedup apply --trash` / `offload apply --trash` | moves labelled messages to the mailbox's Trash | modify |
 | `auth ACCOUNT --scope modify` | with `keep_modify_token = true`, grants and stores modify access (changes nothing in the mailbox); otherwise only says that the commands above sign in when they run | modify |
-| `restore ACCOUNT … --yes` | moves offloaded mail out of Trash, or uploads backed-up mail the mailbox no longer has (into this account or, with `--to`, another), or mail from an mbox file or another gyb folder; adds a `restored/<date>` label | modify |
-| `forget --deleted --yes` | the *backup*: takes mail permanently deleted from the mailbox out of it, held 30 days in `<data root>/_forgotten/` | read-only |
+| `restore ACCOUNT … --yes` | moves offloaded mail out of Trash, or uploads backed-up mail the mailbox no longer has (into this account or, with `--to`, another), or mail from an mbox file or another gyb folder; adds a `restored/<date>` label (over IMAP a keyword, only where the server keeps keywords) | modify |
+| `forget … --yes` | the *backup*: takes mail the mailbox no longer has out of it, held 30 days in `<data root>/_forgotten/`; with `--empty`, deletes runs held that long for good | read-only |
+| `forget --undo RUN` | the *backup*: puts a held run back, at once, without `--yes` | none |
 
 - **Nothing is ever permanently deleted from the mailbox.** Removals go to
   Trash, after a review label. Removing the label from a message vetoes it.

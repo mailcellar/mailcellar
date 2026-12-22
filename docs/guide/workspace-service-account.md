@@ -40,7 +40,7 @@ account's page, or `client_id` in the key file.
 
 ### If key creation is disabled
 
-Google Cloud organisations created on or after 3 May 2024 block
+Google Cloud organisations created on or after 2024-05-03 block
 service-account keys by default (the organisation policy "Disable service
 account key creation", `iam.disableServiceAccountKeyCreation`). To allow
 it for this project only:
@@ -96,7 +96,8 @@ To let someone offload or restore their own mail as well, give their
 account an OAuth client too (`setup ADDRESS --client FILE`): those
 commands then ask them to sign in, as for any account.
 
-To take an address off the service account, delete its marker,
+To take an address off the service account, give the account an OAuth
+client if it has none (`setup ADDRESS --client FILE`), then delete its marker,
 `<config>/<name>/service-account`: it then signs in for itself again
 (`mailcellar auth NAME --scope readonly`). If Google refuses the key,
 backups fail and say so; they don't fall back to a person's own token.
