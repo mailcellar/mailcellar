@@ -5,12 +5,21 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import requests
 
 from mailcellar import gmailapi
 from mailcellar.paths import write_private
 from mailcellar.setup import auth
 
 ACCOUNTS = {"work": "alex@example.org", "personal": "alex@example.com"}
+CLIENT = {
+    "installed": {
+        "client_id": "id",
+        "client_secret": "s",
+        "auth_uri": "https://accounts.example.com/auth",
+        "token_uri": "https://accounts.example.com/token",
+    }
+}
 
 
 def write_config(root, accounts):
@@ -20,7 +29,7 @@ def write_config(root, accounts):
     )
     for name in accounts:
         (root / name).mkdir(exist_ok=True)
-        (root / name / "client_secrets.json").write_text("{}")
+        (root / name / "client_secrets.json").write_text(json.dumps(CLIENT))
 
 
 @pytest.fixture
@@ -125,7 +134,7 @@ def test_auth_reports_failure_and_continues(config, fake_auth, capsys):
 
 
 def test_rejected_refresh_token_falls_back_to_consent(tmp_path, monkeypatch, capsys):
-    (tmp_path / "client_secrets.json").write_text("{}")  # a sign-in needs the client
+    (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))  # a sign-in needs it
     """A refresh token Google rejects (e.g. 7-day Testing expiry) re-runs consent."""
     from google.auth.exceptions import RefreshError
     from google.oauth2 import credentials as gcreds
@@ -159,8 +168,8 @@ def test_rejected_refresh_token_falls_back_to_consent(tmp_path, monkeypatch, cap
     )
     monkeypatch.setattr(
         gflow.InstalledAppFlow,
-        "from_client_secrets_file",
-        classmethod(lambda cls, path, scopes: Flow()),
+        "from_client_config",
+        classmethod(lambda cls, client, scopes: Flow()),
     )
 
     creds = gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
@@ -203,15 +212,16 @@ def google(monkeypatch):
     """
     Google's libraries as they are, with only the browser and the network
     replaced: google.redirect is what the sign-in page answers, google.reply
-    what the token endpoint does.
+    what the token endpoint does, or the exception when it can't be reached.
     """
-    import requests
     from google_auth_oauthlib.flow import InstalledAppFlow
 
     class Google:
         redirect, reply = "code=c", {}
 
     def send(_session, request, **_kwargs):
+        if isinstance(Google.reply, Exception):
+            raise Google.reply
         response = requests.Response()
         response.status_code, response.request, response.url = 200, request, request.url
         response._content = json.dumps(
@@ -232,16 +242,6 @@ def google(monkeypatch):
     return Google
 
 
-CLIENT = {
-    "installed": {
-        "client_id": "id",
-        "client_secret": "s",
-        "auth_uri": "https://accounts.example.com/auth",
-        "token_uri": "https://accounts.example.com/token",
-    }
-}
-
-
 @pytest.mark.parametrize("scope", ["readonly", "modify"])
 @pytest.mark.parametrize(
     ("redirect", "reply"),
@@ -260,15 +260,114 @@ def test_a_refused_sign_in_is_an_error_and_stores_nothing(tmp_path, google, scop
     assert not gmailapi.token_file(tmp_path, scope).exists()
 
 
-def test_a_refused_sign_in_leaves_the_other_accounts_to_run(config, google, capsys):
+DELETED = {"error": "invalid_client", "error_description": "The OAuth client was deleted."}
+
+
+@pytest.mark.parametrize("scope", ["readonly", "modify"])
+@pytest.mark.parametrize(
+    ("redirect", "reply", "message"),
+    [
+        ("error=server_error", {}, "the Google sign-in failed: (server_error)"),
+        ("code=c", DELETED, "failed: (invalid_client) The OAuth client was deleted."),
+    ],
+)
+def test_a_failed_sign_in_says_why_and_stores_nothing(
+    tmp_path, google, scope, redirect, reply, message
+):
+    (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
+    google.redirect, google.reply = redirect, reply
+    with pytest.raises(gmailapi.GmailError) as failed:
+        gmailapi.load_credentials(tmp_path, "a@example.com", scope)
+    assert str(failed.value).startswith("a@example.com: ") and str(failed.value).endswith(message)
+    assert not gmailapi.token_file(tmp_path, scope).exists()
+
+
+def test_a_sign_in_that_grants_more_than_was_asked_for_is_refused(tmp_path, google):
+    (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
+    google.reply = {"scope": f"{gmailapi.SCOPES['modify']} {gmailapi.SCOPES['readonly']}"}
+    with pytest.raises(gmailapi.GmailError, match="granted more than gmail.readonly") as refused:
+        gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
+    assert f"({gmailapi.SCOPES['modify']})" in str(refused.value)  # only what wasn't asked for
+    assert not gmailapi.token_file(tmp_path, "readonly").exists()
+
+
+@pytest.mark.parametrize("scope", ["readonly", "modify"])
+@pytest.mark.parametrize("error", [requests.ConnectionError, requests.ReadTimeout])
+def test_a_sign_in_that_cannot_reach_google_for_a_token_is_an_error(tmp_path, google, scope, error):
+    (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
+    google.reply = error("no network")
+    with pytest.raises(gmailapi.GmailError) as failed:
+        gmailapi.load_credentials(tmp_path, "a@example.com", scope)
+    assert str(failed.value) == "a@example.com: couldn't reach Google for a token (no network)"
+    assert not gmailapi.token_file(tmp_path, scope).exists()
+
+
+def without(key):
+    client = {k: v for k, v in CLIENT["installed"].items() if k != key}
+    return json.dumps({"installed": client}).encode()
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (b"", "can't read "),
+        (b"\xff", "can't read "),
+        (b"3", "is not a complete OAuth client"),
+        (b"[]", "is not a complete OAuth client"),
+        (b'{"type": "service_account"}', "is not a complete OAuth client"),
+        (b'{"installed": []}', "is not a complete OAuth client"),
+        (without("client_id"), "is not a complete OAuth client"),
+        (without("client_secret"), "is not a complete OAuth client"),
+    ],
+)
+def test_a_client_file_that_is_not_a_client_is_an_error_naming_it(
+    tmp_path, google, content, message
+):
+    client = tmp_path / "client_secrets.json"
+    client.write_bytes(content)
+    with pytest.raises(gmailapi.GmailError) as failed:
+        gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
+    assert str(client) in str(failed.value) and message in str(failed.value)
+
+
+def test_a_web_application_client_still_signs_in(tmp_path, google):
+    (tmp_path / "client_secrets.json").write_text(json.dumps({"web": CLIENT["installed"]}))
+    google.reply = {"refresh_token": "r"}
+    assert gmailapi.load_credentials(tmp_path, "a@example.com", "readonly").token == "t"
+
+
+@pytest.mark.parametrize(
+    ("redirect", "reply"),
+    [
+        ("code=c", {"scope": ""}),
+        ("error=server_error", {}),
+        ("code=c", {"scope": f"openid {gmailapi.SCOPES['readonly']}"}),
+        ("code=c", requests.ConnectionError("no network")),
+    ],
+)
+def test_a_refused_sign_in_leaves_the_other_accounts_to_run(
+    config, google, capsys, redirect, reply
+):
     for folder in gmailapi.config_accounts(config).values():
         (folder / "client_secrets.json").write_text(json.dumps(CLIENT))
-    google.reply = {"scope": ""}
+    google.redirect, google.reply = redirect, reply
     with pytest.raises(SystemExit) as stopped:
         auth.main(["--scope", "readonly", "--config", str(config)])
     assert stopped.value.code == 1
     accounts = len(gmailapi.config_accounts(config))
     assert capsys.readouterr().out.count("FAILED — ") == accounts > 1
+
+
+def test_a_bad_client_file_leaves_the_other_accounts_to_run(config, google, monkeypatch, capsys):
+    monkeypatch.setattr(gmailapi, "GmailAccount", lambda account, creds: None)
+    bad, *good = gmailapi.config_accounts(config).values()
+    (bad / "client_secrets.json").write_text("{}")
+    google.reply = {"refresh_token": "r"}
+    with pytest.raises(SystemExit) as stopped:
+        auth.main(["--scope", "readonly", "--config", str(config)])
+    assert stopped.value.code == 1 and good
+    assert capsys.readouterr().out.count("FAILED — ") == 1
+    assert all(gmailapi.token_file(folder, "readonly").exists() for folder in good)
 
 
 @pytest.mark.parametrize("reply", [{}, {"scope": gmailapi.SCOPES["readonly"]}])
@@ -358,8 +457,8 @@ def consent(monkeypatch):
     )
     monkeypatch.setattr(
         gflow.InstalledAppFlow,
-        "from_client_secrets_file",
-        classmethod(lambda cls, path, scopes: Flow()),
+        "from_client_config",
+        classmethod(lambda cls, client, scopes: Flow()),
     )
     return flows
 

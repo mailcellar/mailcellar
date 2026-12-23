@@ -64,7 +64,6 @@ CONSOLE = (
 CLIENT_FILE = "client_secrets.json"  # in <config>/<name>/, where gmailapi looks
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # a bare TOML key, and a folder name
 ADDRESS_RE = re.compile(r'^[^@\s"\\]+@[^@\s"\\]+$')
-CLIENT_KEYS = ("client_id", "client_secret", "auth_uri", "token_uri")
 # Microsoft's mail, which signs in over IMAP by OAuth only: by its servers, which every
 # address there uses (Microsoft 365's own domains too), or by its main domains, whatever
 # server was typed
@@ -94,7 +93,7 @@ def check_client(text: str) -> None:
             'that is not an OAuth client file (it has no "installed" section); '
             "download the JSON of a Desktop app client"
         )
-    missing = [k for k in CLIENT_KEYS if not isinstance(installed.get(k), str)]
+    missing = [k for k in gmailapi.CLIENT_KEYS if not isinstance(installed.get(k), str)]
     if missing:
         raise SetupError(f"the client file is incomplete: no {', '.join(missing)}")
 

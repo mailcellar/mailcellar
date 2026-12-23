@@ -47,6 +47,9 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - A Google sign-in cancelled, or with the Gmail permission left unticked, says
   "Google did not grant gmail.…" and what to do, rather than a traceback, and
   the other accounts still run.
+- Any other Google sign-in that fails, or that grants more than mailcellar asked
+  for, gives an error with the reason, and the other accounts still run. So
+  does a `client_secrets.json` that isn't a complete OAuth client.
 - A path such as `~name/mail`, for a user there isn't, gives an error in every
   option that takes one and in `cafile` in `imap.toml`, rather than a
   traceback. For a folder from the settings, it says where the path was set.

@@ -127,6 +127,7 @@ class HistoryExpired(GmailError):
 ACCOUNTS_FILE = "accounts.toml"
 SERVICE_ACCOUNTS_DIR = "service-accounts"  # <config>/service-accounts/<domain>.json
 SERVICE_ACCOUNT_MARKER = "service-account"  # in an account's folder: it reads through the key
+CLIENT_KEYS = ("client_id", "client_secret", "auth_uri", "token_uri")  # an OAuth client's
 SERVICE_ACCOUNT_KEYS = ("type", "client_email", "client_id", "private_key", "token_uri")
 DOMAIN_RE = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")  # a host name: no /, no ..
 IMAP_SETTINGS = "imap.toml"  # in an account's folder: an IMAP account, and where its server is
@@ -481,29 +482,62 @@ def lacks_scope(creds, scope_url: str) -> bool:
     return scope_url not in (granted.split() if isinstance(granted, str) else granted)
 
 
+def read_client(client_file: Path, account: str) -> dict:
+    """
+    The OAuth client in a client_secrets.json; GmailError for one that can't be
+    used. A Web application client passes, as it does in Google's library.
+    """
+    try:
+        data = json.loads(client_file.read_text())
+    except (OSError, ValueError) as exc:
+        raise GmailError(f"{account}: can't read {client_file} ({exc})") from None
+    kinds = data if isinstance(data, dict) else {}
+    client = kinds.get("web", kinds.get("installed"))
+    if not isinstance(client, dict) or any(not isinstance(client.get(k), str) for k in CLIENT_KEYS):
+        raise GmailError(
+            f"{account}: {client_file} is not a complete OAuth client: mailcellar setup "
+            f"{account} --client FILE --force replaces it"
+        )
+    return data
+
+
 def sign_in(client_file: Path, account: str, scope: str):
     """
-    Credentials from a sign-in in the browser. A consent screen cancelled, or
-    left with the Gmail permission unticked, raises GmailError: oauthlib
-    raises AccessDeniedError for the first and a Warning for the second.
+    Credentials from a sign-in in the browser; GmailError for one that failed.
+    oauthlib raises AccessDeniedError for a consent screen cancelled. For one
+    left with the Gmail permission unticked it raises a Warning, or nothing,
+    and then the reply lacks the scope. A sign-in that grants more than was
+    asked for is refused too: the token could do more than its scope says.
     """
     from google_auth_oauthlib.flow import InstalledAppFlow
-    from oauthlib.oauth2 import AccessDeniedError
+    from oauthlib.oauth2 import AccessDeniedError, OAuth2Error
+    from requests import RequestException
 
     scope_url = SCOPES[scope]
     refused = GmailError(
         f"{account}: Google did not grant gmail.{scope}. Run the command again "
         "and tick the Gmail permission on the consent screen."
     )
-    flow = InstalledAppFlow.from_client_secrets_file(str(client_file), [scope_url])
+    flow = InstalledAppFlow.from_client_config(read_client(client_file, account), [scope_url])
     try:
         creds = flow.run_local_server(port=0, login_hint=account)
     except AccessDeniedError:
         raise refused from None
+    except OAuth2Error as exc:
+        raise GmailError(f"{account}: the Google sign-in failed: {str(exc).strip()}") from None
+    except RequestException as exc:  # exchanging the sign-in's code for a token
+        raise GmailError(f"{account}: couldn't reach Google for a token ({exc})") from None
     except Warning as exc:
-        if scope_url in getattr(exc, "new_scope", [scope_url]):
-            raise  # not about this permission
-        raise refused from None
+        granted = getattr(exc, "new_scope", None)
+        if granted is None:
+            raise  # not oauthlib's, about the permissions
+        if scope_url not in granted:
+            raise refused from None
+        others = ", ".join(sorted(set(granted) - {scope_url}))
+        raise GmailError(
+            f"{account}: Google granted more than gmail.{scope} ({others}), so the sign-in "
+            "wasn't used. Run the command again."
+        ) from None
     if lacks_scope(creds, scope_url):
         raise refused
     return creds

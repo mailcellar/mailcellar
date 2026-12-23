@@ -199,6 +199,6 @@ To revoke access, delete the token files and remove mailcellar at
 | "Access blocked: ... Gmail API has not been used" or a `403` from the API | The Gmail API is not enabled in the project that owns the client (step 2). |
 | Asked to approve again after a week | Testing status (step 3). Publish the app, or accept it. |
 | "Stored ... token ... was rejected" | Revoked, or expired as above. Approve again; nothing else to do. |
-| "Google did not grant gmail.readonly" | The Gmail box was not ticked (step 6). |
+| "Google did not grant gmail.readonly" | The Gmail box was not ticked, or the sign-in was cancelled (step 6). |
 | Consent refused for an account in Advanced Protection | The programme admits only verified apps; see *You need* above. |
 | Workspace account blocked by an admin | Your administrator controls which apps may reach mail. Ask them to allow the client, or use a project in your own organisation. |
