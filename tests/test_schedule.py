@@ -424,12 +424,10 @@ class Flow:
 def no_browser(monkeypatch):
     from google_auth_oauthlib import flow as gflow
 
-    def from_secrets(cls, path, scopes):
+    def from_config(cls, client, scopes):
         raise AssertionError("an unattended run must not start the consent flow")
 
-    monkeypatch.setattr(
-        gflow.InstalledAppFlow, "from_client_secrets_file", classmethod(from_secrets)
-    )
+    monkeypatch.setattr(gflow.InstalledAppFlow, "from_client_config", classmethod(from_config))
 
 
 def test_unattended_without_a_token_raises_with_the_command(tmp_path, no_browser, capsys):

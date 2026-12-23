@@ -1,6 +1,6 @@
 ---
 name: oauth-library-fakes
-description: Sign-in error paths in gmailapi.sign_in/load_credentials - what the real oauthlib/google-auth raise, which are still uncaught, and how to probe them offline
+description: Sign-in error paths in gmailapi.sign_in/load_credentials - what the real oauthlib/google-auth raise, which are caught, and how to probe them offline
 metadata:
   type: project
 ---
@@ -12,9 +12,14 @@ check again when those versions, `sign_in` or `load_credentials` change.
   as False hid an unreachable branch until deacbf6; `lacks_scope()` replaced it.
 - A reply with another scope raises oauthlib's `Warning("Scope has changed ...")`; an empty
   `scope` raises nothing (`granted_scopes` is `""`); a refused consent raises `AccessDeniedError`.
-- Still uncaught at cefe856: the `Warning` when the scope is granted along with another, and every
-  other `OAuth2Error` (`server_error`, `invalid_scope`). None is a `GmailError`, so a run over
-  several accounts stops. See whether a later commit caught them.
+- Since 2026-12-23 `sign_in` turns every `OAuth2Error` into a `GmailError`, and the `Warning` when the
+  scope is granted along with another too: a readonly token file must not hold a wider token.
+- Also since then, `requests.RequestException` while the code is exchanged for a token is a
+  `GmailError`, and `read_client` checks `client_secrets.json` first: the library raises `ValueError`,
+  `TypeError`, `AttributeError` or a late `KeyError` (`client_secret`) for a bad one. A "web" client
+  passes on purpose, because the library takes it; `setup` refuses it.
+- Still uncaught then: a damaged token file (`from_authorized_user_file` raises `ValueError` or
+  `AttributeError`), so a run over several accounts stops. See whether a later commit caught it.
 - A refresh that comes back without a requested scope only logs a warning in google-auth.
 
 **How to apply:** use the `google` fixture in `tests/test_auth.py` (`redirect`, `reply`). To check
