@@ -50,7 +50,7 @@ from contextlib import closing
 from pathlib import Path
 
 from mailcellar import gmailapi
-from mailcellar.paths import config_root, write_private
+from mailcellar.paths import config_root, expand_home, write_private
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +163,7 @@ def parse_path(raw: str) -> Path:
         parts = shlex.split(raw)
     except ValueError:
         parts = []
-    return Path(parts[0] if len(parts) == 1 else raw.strip()).expanduser()
+    return expand_home(parts[0] if len(parts) == 1 else raw.strip())
 
 
 def ask(question: str, default: str = "") -> str:
@@ -773,7 +773,7 @@ def run_imap(args, config: Path, text: str, entries) -> int:
     if held and args.no_auth:
         raise SetupError(switch_refusal(address, held, folder, None))
     # Absolute: a scheduled backup runs from another folder.
-    cafile = str(Path(args.cafile).expanduser().resolve()) if args.cafile else None
+    cafile = str(expand_home(args.cafile, "--cafile").resolve()) if args.cafile else None
     options = {"port": args.port, "username": args.username, "cafile": cafile}
     given = {k: v for k, v in (options | {"review": args.review}).items() if v is not None}
     # What imap.toml already holds stays unless an option changes it: setting up again
@@ -872,7 +872,7 @@ def run_check(args, config: Path, entries) -> int:
         address = checked_address(args.address)
         if refusal := microsoft_refusal(address, args.imap):
             raise SetupError(refusal)
-        cafile = str(Path(args.cafile).expanduser().resolve()) if args.cafile else None
+        cafile = str(expand_home(args.cafile, "--cafile").resolve()) if args.cafile else None
         options = {"port": args.port, "username": args.username, "cafile": cafile}
         try:
             settings = gmailapi.settings_from(

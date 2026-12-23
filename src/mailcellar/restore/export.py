@@ -46,6 +46,7 @@ from pathlib import Path
 
 from mailcellar.backup import sidecar
 from mailcellar.dedup.apply import limit_count
+from mailcellar.paths import expand_home
 from mailcellar.progress import Progress
 from mailcellar.report.cli import resolve_folders
 from mailcellar.report.db import AnalyticsError
@@ -462,7 +463,7 @@ def main(argv=None, prog: str | None = None) -> int:
     )
     args = p.parse_args(argv)
     narrowing = selection(p, args, required=not args.hold)
-    dest = Path(args.to).expanduser()
+    dest = expand_home(args.to, "--to")
     try:
         fmt = export_format(args.to)
     except ValueError as exc:

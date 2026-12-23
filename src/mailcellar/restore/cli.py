@@ -16,7 +16,7 @@ from pathlib import Path
 from mailcellar.backup import chain, sidecar
 from mailcellar.dedup.apply import limit_count
 from mailcellar.mailbox import ID_KINDS
-from mailcellar.paths import backup_folder, config_root, data_root
+from mailcellar.paths import backup_folder, config_root, data_root, expand_home
 from mailcellar.report.cli import parse_before
 from mailcellar.report.db import AnalyticsError
 from mailcellar.report.output import human_size
@@ -503,10 +503,10 @@ def restore_from_elsewhere(p: argparse.ArgumentParser, args, narrowing: Narrowin
     try:
         if args.from_mbox:
             where = args.from_mbox
-            cands = sources.from_mbox(Path(args.from_mbox).expanduser())
+            cands = sources.from_mbox(expand_home(args.from_mbox, "--from-mbox"))
         else:
             where = args.from_folder
-            folder = Path(args.from_folder).expanduser()
+            folder = expand_home(args.from_folder, "--from-folder")
             if folder.resolve() == backup_folder(target).resolve():
                 p.error(
                     "--from-folder is the backup of the account restored into; select its "

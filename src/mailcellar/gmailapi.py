@@ -42,7 +42,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from mailcellar import progress
-from mailcellar.paths import TOKEN_WARN_DAYS, keep_modify_token, token_warn_days, write_private
+from mailcellar.paths import (
+    TOKEN_WARN_DAYS,
+    SettingsError,
+    expand_home,
+    keep_modify_token,
+    token_warn_days,
+    write_private,
+)
 
 SCOPES = {
     "readonly": "https://www.googleapis.com/auth/gmail.readonly",
@@ -224,9 +231,14 @@ def settings_from(data: dict, account: str, where: str) -> ImapSettings:
         raise GmailError(f"{where}: username = {username!r} is not a user name")
     cafile = data.get("cafile")
     if cafile is not None:
-        if not isinstance(cafile, str) or not Path(cafile).expanduser().is_file():
+        if not isinstance(cafile, str):
             raise GmailError(f"{where}: cafile = {cafile!r} is not a file")
-        cafile = Path(cafile).expanduser()
+        try:
+            cafile = expand_home(cafile, f"{where}: cafile")
+        except SettingsError as exc:
+            raise GmailError(str(exc)) from None
+        if not cafile.is_file():
+            raise GmailError(f"{where}: cafile = {data['cafile']!r} is not a file")
     review = data.get("review", DEFAULT_REVIEW)
     if review not in REVIEW_MODES:
         raise GmailError(f"{where}: review = {review!r} is not one of {', '.join(REVIEW_MODES)}")

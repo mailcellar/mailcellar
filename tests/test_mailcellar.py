@@ -8,7 +8,14 @@ import pytest
 from fake_mailbox import FakeMailbox, raw_response
 from mailcellar import cli, gmailapi
 from mailcellar.backup import commands, schedule
-from mailcellar.paths import CONFIG_ENV, DATA_ENV, config_root, config_setting, make_data_root
+from mailcellar.paths import (
+    CONFIG_ENV,
+    DATA_ENV,
+    config_root,
+    config_setting,
+    expand_home,
+    make_data_root,
+)
 
 A, B = "a@x.com", "b@y.com"
 
@@ -231,14 +238,17 @@ def test_a_data_root_that_can_t_be_created_is_an_error_not_a_traceback(
     assert "check that it is mounted" in message and "mailcellar config" in message
 
 
+NO_HOME = "can't find the home folder in '~nosuchuser"
+
+
 @pytest.mark.parametrize(
     ("variable", "value", "settings", "message"),
     [
         (None, "", "data_dri = 'x'\n", "unknown settings ['data_dri']"),
         (None, "", "data_dir = \n", "settings.toml: "),  # not TOML
-        (None, "", "data_dir = '~nosuchuser/mail'\n", "'~nosuchuser/mail'"),
-        (DATA_ENV, "~nosuchuser/mail", "", "'~nosuchuser/mail'"),
-        (CONFIG_ENV, "~nosuchuser/config", "", "'~nosuchuser/config'"),
+        (None, "", "data_dir = '~nosuchuser/mail'\n", f"settings.toml: {NO_HOME}/mail'"),
+        (DATA_ENV, "~nosuchuser/mail", "", f"${DATA_ENV}: {NO_HOME}/mail'"),
+        (CONFIG_ENV, "~nosuchuser/config", "", f"${CONFIG_ENV}: {NO_HOME}/config'"),
     ],
 )
 @pytest.mark.parametrize("command", ["backup", "config", "report health", "schedule status"])
@@ -256,6 +266,58 @@ def test_a_bad_setting_is_an_error_not_a_traceback(
     with pytest.raises(SystemExit) as stopped:
         cli.main(command.split())
     assert str(stopped.value).startswith("error: ") and message in str(stopped.value)
+
+
+def test_a_bad_xdg_config_home_is_named(monkeypatch):
+    monkeypatch.delenv(CONFIG_ENV)
+    monkeypatch.setenv("XDG_CONFIG_HOME", "~nosuchuser/xdg")
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["config"])
+    assert str(stopped.value) == f"error: $XDG_CONFIG_HOME: {NO_HOME}/xdg'"
+
+
+IMAP = "setup new@example.org --imap imap.example.org"
+
+
+@pytest.mark.parametrize(
+    ("command", "option"),
+    [
+        ("mcp --data", "--data: "),
+        (f"{IMAP} --no-auth --cafile", "--cafile: "),
+        (f"{IMAP} --check --cafile", "--cafile: "),
+        ("setup new@example.org --client", ""),
+        ("setup new@example.org --service-account", ""),
+        ("dedup index", ""),
+        ("export aa --all --to", "--to: "),
+        ("restore aa --from-mbox", "--from-mbox: "),
+        ("restore aa --from-folder", "--from-folder: "),
+        ("report senders aa --folder", "--folder: "),
+    ],
+)
+def test_an_option_naming_an_unknown_home_folder_is_an_error_not_a_traceback(
+    setup, command, option
+):
+    with pytest.raises(SystemExit) as stopped:
+        cli.main([*command.split(), "~nosuchuser/x.zip"])
+    assert str(stopped.value) == f"error: {option}{NO_HOME}/x.zip'"
+
+
+def test_expanding_the_home_folder_leaves_a_relative_path_relative(tmp_path):
+    assert str(expand_home("mail/x.zip")) == "mail/x.zip"  # printed as it was typed
+    assert expand_home("~/x.zip") == tmp_path / "home" / "x.zip"
+
+
+def test_a_cafile_with_an_unknown_home_folder_stops_only_its_account(setup, capsys):
+    root, _connect = setup
+    toml = root / "config" / "aa" / gmailapi.IMAP_SETTINGS
+    toml.write_text('host = "imap.example.org"\ncafile = "~nosuchuser/ca.pem"\n')
+    problem = f"{toml}: cafile: {NO_HOME}/ca.pem'"
+    assert cli.main(["config"]) == 0
+    out = capsys.readouterr().out
+    assert "imap (can't be used: " in out and B in out  # a long reason is cut in the table
+    with pytest.raises(gmailapi.GmailError) as refused:  # what the per-account loops catch
+        gmailapi.imap_settings(toml.parent, A)
+    assert str(refused.value) == problem
 
 
 def test_a_bad_setting_does_not_stop_a_command_that_never_reads_it(tmp_path, monkeypatch):
