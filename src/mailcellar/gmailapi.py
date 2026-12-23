@@ -151,8 +151,10 @@ def config_accounts(config_root: Path) -> dict[str, Path]:
             f"{path} not found; it maps config folder names to accounts "
             "(`mailcellar setup` creates it)"
         )
-    with path.open("rb") as fh:
-        entries = tomllib.load(fh)
+    try:
+        entries = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise GmailError(f"{path}: {exc}") from None
     found: dict[str, Path] = {}
     for name, account in entries.items():
         if not isinstance(account, str) or "@" not in account:
