@@ -26,15 +26,24 @@ TOKEN_WARN_DAYS = 5  # days after consent when a token starts to be reported as 
 
 
 class SettingsError(ValueError):
-    """settings.toml, or a folder it or the environment names, that can't be used."""
+    """settings.toml, or a path it, the environment or an option names, that can't be used."""
 
 
-def _path(value: str) -> Path:
-    """'~' expanded; a relative path taken from the working directory."""
+def expand_home(value: str | Path, where: str = "") -> Path:
+    """
+    '~' expanded; a relative path stays relative. SettingsError, naming `where`
+    the path was given, for a home folder that can't be found.
+    """
     try:
-        path = Path(value).expanduser()
+        return Path(value).expanduser()
     except RuntimeError:  # "~name" for a user there isn't
-        raise SettingsError(f"can't find the home folder in {value!r}") from None
+        given = f"{where}: " if where else ""
+        raise SettingsError(f"{given}can't find the home folder in {str(value)!r}") from None
+
+
+def _path(value: str, where: str) -> Path:
+    """'~' expanded (see expand_home); a relative path taken from the working directory."""
+    path = expand_home(value, where)
     return path if path.is_absolute() else Path.cwd() / path
 
 
@@ -62,8 +71,12 @@ def config_setting() -> tuple[Path, str]:
 
     value = os.environ.get(CONFIG_ENV, "").strip()
     if value:
-        return _path(value), f"${CONFIG_ENV}"
-    user = _path(os.environ.get("XDG_CONFIG_HOME", "").strip() or "~/.config") / "mailcellar"
+        return _path(value, f"${CONFIG_ENV}"), f"${CONFIG_ENV}"
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    base = (
+        _path(xdg, "$XDG_CONFIG_HOME") if xdg else _path("~/.config", "the default config folder")
+    )
+    user = base / "mailcellar"
     legacy = Path.cwd() / "config"
     if not user.is_dir() and legacy.is_dir():
         return legacy, "./config (the old place, in the project)"
@@ -92,7 +105,8 @@ def data_setting() -> tuple[str, str]:
         raise SettingsError(f"{settings_file}: data_dir must be a path")
     if value.strip():
         return value.strip(), str(settings_file)
-    if not _path(DATA_DIR).is_dir() and holds_data(_path(LEGACY_DATA_DIR)):
+    default = _path(DATA_DIR, "the default data root")
+    if not default.is_dir() and holds_data(Path.cwd() / LEGACY_DATA_DIR):
         return LEGACY_DATA_DIR, "./data (the old default, in this folder)"
     return DATA_DIR, "default"
 
@@ -139,7 +153,7 @@ def data_root() -> Path:
     a relative path is taken from the working directory. Read on every
     call, so it is never stale.
     """
-    return _path(data_setting()[0])
+    return _path(*data_setting())
 
 
 def make_data_root(data: Path | None = None) -> None:

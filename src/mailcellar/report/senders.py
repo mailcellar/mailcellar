@@ -23,6 +23,7 @@ from pathlib import Path
 from mailcellar.backup import sidecar
 from mailcellar.backup.gyb import iter_backup
 from mailcellar.message import parse_eml
+from mailcellar.paths import expand_home
 from mailcellar.report.output import human_size
 
 logger = logging.getLogger(__name__)
@@ -254,7 +255,7 @@ def main(argv=None, prog: str | None = None):
     )
     args = p.parse_args(argv)
 
-    backup_dir = Path(args.folder).expanduser().resolve()
+    backup_dir = expand_home(args.folder, "--folder").resolve()
     if not (backup_dir / "msg-db.sqlite").is_file():
         sys.exit(f"error: '{backup_dir}' is not a backup (no msg-db.sqlite).")
 

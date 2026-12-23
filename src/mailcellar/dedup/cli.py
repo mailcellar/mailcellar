@@ -29,7 +29,7 @@ from mailcellar.dedup.plan import SCOPES, build_plan, resolve_account, write_pla
 from mailcellar.dedup.report import report_apply, report_match, report_plan
 from mailcellar.dedup.rules import ORIGIN
 from mailcellar.message import PARSER_VERSION
-from mailcellar.paths import config_root, data_root, find_backups
+from mailcellar.paths import config_root, data_root, expand_home, find_backups
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ def cmd_index(args) -> None:
 
     backups = []
     for folder in folders:
-        backup_dir = folder.expanduser().resolve()
+        backup_dir = expand_home(folder).resolve()
         if not (backup_dir / "msg-db.sqlite").is_file():
             sys.exit(f"error: '{backup_dir}' is not a GYB backup (no msg-db.sqlite).")
         backups.append(backup_dir)

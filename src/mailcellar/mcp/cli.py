@@ -14,11 +14,10 @@ import argparse
 import logging
 import sys
 import time
-from pathlib import Path
 
 import mailcellar
 from mailcellar.mcp import protocol, tools
-from mailcellar.paths import data_root
+from mailcellar.paths import data_root, expand_home
 from mailcellar.show.view import JSON_MAX_CHARS
 
 logger = logging.getLogger(__name__)
@@ -88,8 +87,8 @@ def main(argv=None, prog: str | None = None) -> int:
     if args.max_chars < 0:
         p.error("--max-chars must be 0 or more")
     try:
-        data = Path(args.data).expanduser() if args.data else data_root()
-    except ValueError as exc:  # a bad settings.toml
+        data = expand_home(args.data, "--data") if args.data else data_root()
+    except ValueError as exc:  # a bad settings.toml or --data
         sys.exit(f"error: {exc}")
     if not data.is_dir():
         sys.exit(f"error: no data root at {data}")
