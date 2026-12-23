@@ -210,8 +210,10 @@ def token_rows(accounts: list[str]) -> list[tuple[str, str, object]]:
 
     try:
         configured = gmailapi.config_accounts(config_root())
-    except gmailapi.GmailError:
-        return []  # no accounts.toml: nothing to report
+    except gmailapi.GmailError as exc:
+        if (config_root() / gmailapi.ACCOUNTS_FILE).is_file():
+            logger.warning(f"no token ages: {exc}")
+        return []  # without accounts.toml, nothing to report
     return [
         (account, scope, gmailapi.token_authorised_at(configured[account], scope))
         for account in accounts

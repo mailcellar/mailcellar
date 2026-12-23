@@ -320,6 +320,29 @@ def test_a_cafile_with_an_unknown_home_folder_stops_only_its_account(setup, caps
     assert str(refused.value) == problem
 
 
+@pytest.mark.parametrize("text", [b"aa = \n", b'aa = "\xff@x.com"\n'])
+@pytest.mark.parametrize(
+    "command", ["backup", "auth --scope readonly", "schedule status", f"{IMAP} --no-auth"]
+)
+def test_a_mistake_in_accounts_toml_is_an_error_not_a_traceback(setup, command, text):
+    root, _connect = setup
+    (root / "config" / "accounts.toml").write_bytes(text)
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(command.split())
+    assert str(stopped.value).startswith("error: ")
+    assert "accounts.toml" in str(stopped.value)
+
+
+def test_config_and_report_health_say_what_is_wrong_with_accounts_toml(setup, capsys):
+    root, _connect = setup
+    path = root / "config" / "accounts.toml"
+    path.write_text("aa = \n")
+    assert cli.main(["config"]) == 0
+    assert f"{path}: Invalid value" in capsys.readouterr().out
+    assert cli.main(["report", "health"]) == 0  # the rest of the report needs no accounts.toml
+    assert f"warning: no token ages: {path}: Invalid value" in capsys.readouterr().err
+
+
 def test_a_bad_setting_does_not_stop_a_command_that_never_reads_it(tmp_path, monkeypatch):
     (config := tmp_path / "conf").mkdir()
     (config / "settings.toml").write_text("data_dri = 'x'\n")

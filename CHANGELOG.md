@@ -53,6 +53,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - A path such as `~name/mail`, for a user there isn't, gives an error in every
   option that takes one and in `cafile` in `imap.toml`, rather than a
   traceback. For a folder from the settings, it says where the path was set.
+- A mistake in `accounts.toml` gives an error naming the file, rather than a
+  traceback.
 - The `fzf` example restores the right message when a sender or subject is
   empty.
 

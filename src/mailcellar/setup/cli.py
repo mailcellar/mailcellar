@@ -542,7 +542,10 @@ def write_account(
 def run(args) -> int:
     config = Path(args.config)
     accounts_file = config / gmailapi.ACCOUNTS_FILE
-    text = accounts_file.read_text() if accounts_file.is_file() else ""
+    try:
+        text = accounts_file.read_text() if accounts_file.is_file() else ""
+    except UnicodeDecodeError as exc:
+        raise SetupError(f"{accounts_file}: {exc}") from None
     entries = accounts_entries(text)
 
     if args.check:
