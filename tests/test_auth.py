@@ -422,6 +422,34 @@ def test_a_damaged_token_file_asks_for_a_new_sign_in(tmp_path, google, capsys, c
     assert json.loads(token.read_text())["refresh_token"] == "r"
 
 
+@pytest.mark.parametrize("state", ["damaged", "rejected"])
+def test_a_read_whose_modify_token_cannot_be_used_signs_in_read_only(
+    tmp_path, google, monkeypatch, capsys, state
+):
+    """A read falls back to a stored modify token; a new sign-in is for what the read needs."""
+    expired_token(tmp_path)
+    modify = gmailapi.token_file(tmp_path, "modify")
+    gmailapi.token_file(tmp_path, "readonly").rename(modify)
+    if state == "damaged":
+        modify.write_text("[]")
+    google.reply = {"scope": "openid"}  # what refreshing the expired one is answered with
+    before = modify.read_text()
+
+    with pytest.raises(gmailapi.NeedsConsent, match="the modify token") as raised:
+        gmailapi.load_credentials(tmp_path, "a@example.com", "readonly", interactive=False)
+    assert str(raised.value).endswith("mailcellar auth a@example.com --scope readonly")
+
+    asked = []
+    monkeypatch.setattr(
+        gmailapi, "sign_in", lambda _file, _account, scope: asked.append(scope) or Token()
+    )
+    gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
+    assert asked == ["readonly"]
+    assert gmailapi.token_file(tmp_path, "readonly").is_file()
+    assert modify.read_text() == before
+    assert "mailcellar auth a@example.com --scope readonly --renew" in capsys.readouterr().out
+
+
 def test_a_token_file_that_cannot_be_read_is_an_error_not_a_sign_in(tmp_path, monkeypatch):
     from google.oauth2.credentials import Credentials
 

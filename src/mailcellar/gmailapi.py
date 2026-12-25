@@ -557,7 +557,8 @@ def load_credentials(
     Cached or freshly authorised credentials for `account` with `scope`.
     A read-only request uses a stored modify token when there is no
     read-only one (effective_scope), unless exact=True: `auth --scope
-    readonly` asks for a read-only token of its own.
+    readonly` asks for a read-only token of its own. If that modify token
+    can't be used, the new sign-in is read-only.
     A token Google no longer accepts (revoked, or expired after 7 days in a
     "Testing" Cloud project) falls through to a new consent flow; so does a
     damaged token file, and renew=True, which replaces a token that still
@@ -578,6 +579,7 @@ def load_credentials(
     # A modify token is held for the run unless kept; a read that falls back
     # to a modify token stored earlier keeps using it, for unattended backups.
     keep = scope != "modify" or stores_modify_token(config_folder)
+    asked = scope
     scope = scope if exact else effective_scope(config_folder, scope)
     scope_url = SCOPES[scope]
     token_path = token_file(config_folder, scope)
@@ -608,7 +610,7 @@ def load_credentials(
     if rejected:
         why = rejected
         if interactive:
-            ahead = f" To do it ahead of an unattended run: {renew_command(account, scope)}"
+            ahead = f" To do it ahead of an unattended run: {renew_command(account, asked)}"
             print(
                 f"Stored {scope} token for {account} {why}; authorising again."
                 + (ahead if keep else "")
@@ -618,9 +620,10 @@ def load_credentials(
     if consented and not interactive:
         raise NeedsConsent(
             f"{account}: the {scope} token {why}, and an unattended run can't sign in. "
-            f"Run: mailcellar auth {account} --scope {scope}"
+            f"Run: mailcellar auth {account} --scope {asked}"
         )
     if consented:
+        scope = asked  # not the modify token a read fell back to, which can't be used
         if not (config_folder / "client_secrets.json").is_file():  # before asking to sign in
             raise GmailError(
                 f"{account}: gmail.{scope} needs the account's own sign-in, and "
