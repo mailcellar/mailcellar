@@ -1,8 +1,11 @@
 import json
 import logging
 import os
+import socket
+import webbrowser
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
@@ -282,7 +285,11 @@ def test_a_failed_sign_in_says_why_and_stores_nothing(
     assert not gmailapi.token_file(tmp_path, scope).exists()
 
 
-def test_a_sign_in_that_grants_more_than_was_asked_for_is_refused(tmp_path, google):
+@pytest.mark.parametrize("relax", ["", "1"])  # oauthlib raises no Warning when it is set
+def test_a_sign_in_that_grants_more_than_was_asked_for_is_refused(
+    tmp_path, google, monkeypatch, relax
+):
+    monkeypatch.setenv("OAUTHLIB_RELAX_TOKEN_SCOPE", relax)
     (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
     google.reply = {"scope": f"{gmailapi.SCOPES['modify']} {gmailapi.SCOPES['readonly']}"}
     with pytest.raises(gmailapi.GmailError, match="granted more than gmail.readonly") as refused:
@@ -310,8 +317,8 @@ def without(key):
 @pytest.mark.parametrize(
     ("content", "message"),
     [
-        (b"", "can't read "),
-        (b"\xff", "can't read "),
+        (b"", "is not a complete OAuth client"),
+        (b"\xff", "is not a complete OAuth client"),
         (b"3", "is not a complete OAuth client"),
         (b"[]", "is not a complete OAuth client"),
         (b'{"type": "service_account"}', "is not a complete OAuth client"),
@@ -328,6 +335,33 @@ def test_a_client_file_that_is_not_a_client_is_an_error_naming_it(
     with pytest.raises(gmailapi.GmailError) as failed:
         gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
     assert str(client) in str(failed.value) and message in str(failed.value)
+    assert "mailcellar setup a@example.com --client FILE --force" in str(failed.value)
+
+
+def test_a_client_file_that_cannot_be_read_says_why(tmp_path):
+    (tmp_path / "client_secrets.json").mkdir()  # IsADirectoryError, even for root
+    with pytest.raises(gmailapi.GmailError, match="can't read .*Is a directory"):
+        gmailapi.read_client(tmp_path / "client_secrets.json", "a@example.com")
+
+
+def test_a_sign_in_without_a_browser_is_an_error(tmp_path, monkeypatch):
+    (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
+    monkeypatch.setattr(webbrowser, "_tryorder", [])  # what a machine with no browser finds
+    with pytest.raises(gmailapi.GmailError, match="can't open a browser to sign in"):
+        gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
+    assert not gmailapi.token_file(tmp_path, "readonly").exists()
+
+
+def test_a_sign_in_the_browser_closes_without_an_answer_is_an_error(tmp_path, monkeypatch):
+    class Browser:
+        def open(self, url, **_kwargs):
+            (redirect,) = parse_qs(urlsplit(url).query)["redirect_uri"]
+            socket.create_connection(("127.0.0.1", urlsplit(redirect).port)).close()
+
+    (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
+    monkeypatch.setattr(webbrowser, "get", lambda *_args: Browser())
+    with pytest.raises(gmailapi.GmailError, match="closed the sign-in without an answer"):
+        gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
 
 
 def test_a_web_application_client_still_signs_in(tmp_path, google):
@@ -414,6 +448,7 @@ def test_a_damaged_token_file_asks_for_a_new_sign_in(tmp_path, google, capsys, c
     with pytest.raises(gmailapi.NeedsConsent, match="the readonly token is damaged") as raised:
         gmailapi.load_credentials(tmp_path, "a@example.com", "readonly", interactive=False)
     assert "mailcellar auth a@example.com --scope readonly" in str(raised.value)
+    assert "has no attribute" not in str(raised.value)  # a reason, not Python's
     assert token.read_bytes() == content and capsys.readouterr().out == ""
 
     google.reply = {"refresh_token": "r"}

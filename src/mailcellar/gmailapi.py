@@ -491,8 +491,10 @@ def read_client(client_file: Path, account: str) -> dict:
     """
     try:
         data = json.loads(client_file.read_text())
-    except (OSError, ValueError) as exc:
+    except OSError as exc:
         raise GmailError(f"{account}: can't read {client_file} ({exc})") from None
+    except ValueError:  # empty, or not JSON
+        data = None
     kinds = data if isinstance(data, dict) else {}
     client = kinds.get("web", kinds.get("installed"))
     if not isinstance(client, dict) or any(not isinstance(client.get(k), str) for k in CLIENT_KEYS):
@@ -503,6 +505,27 @@ def read_client(client_file: Path, account: str) -> dict:
     return data
 
 
+def wrong_grant(granted: str | list[str] | None, account: str, scope: str) -> str:
+    """
+    Why a sign-in that granted these permissions can't be used, or "". None:
+    Google didn't say, so it granted what was asked for. Pure.
+    """
+    if granted is None:
+        return ""
+    scopes = set(granted.split() if isinstance(granted, str) else granted)
+    if SCOPES[scope] not in scopes:
+        return (
+            f"{account}: Google did not grant gmail.{scope}. Run the command again "
+            "and tick the Gmail permission on the consent screen."
+        )
+    if others := ", ".join(sorted(scopes - {SCOPES[scope]})):
+        return (
+            f"{account}: Google granted more than gmail.{scope} ({others}), so the sign-in "
+            "wasn't used. Run the command again."
+        )
+    return ""
+
+
 def sign_in(client_file: Path, account: str, scope: str):
     """
     Credentials from a sign-in in the browser; GmailError for one that failed.
@@ -510,38 +533,38 @@ def sign_in(client_file: Path, account: str, scope: str):
     left with the Gmail permission unticked it raises a Warning, or nothing,
     and then the reply lacks the scope. A sign-in that grants more than was
     asked for is refused too: the token could do more than its scope says.
+    oauthlib raises a Warning for that too, unless OAUTHLIB_RELAX_TOKEN_SCOPE
+    is set, so the credentials are checked afterwards.
     """
-    from google_auth_oauthlib.flow import InstalledAppFlow
+    import webbrowser
+
+    from google_auth_oauthlib.flow import InstalledAppFlow, WSGITimeoutError
     from oauthlib.oauth2 import AccessDeniedError, OAuth2Error
     from requests import RequestException
 
-    scope_url = SCOPES[scope]
-    refused = GmailError(
-        f"{account}: Google did not grant gmail.{scope}. Run the command again "
-        "and tick the Gmail permission on the consent screen."
-    )
-    flow = InstalledAppFlow.from_client_config(read_client(client_file, account), [scope_url])
+    client = read_client(client_file, account)
+    flow = InstalledAppFlow.from_client_config(client, [SCOPES[scope]])
     try:
         creds = flow.run_local_server(port=0, login_hint=account)
     except AccessDeniedError:
-        raise refused from None
+        raise GmailError(wrong_grant([], account, scope)) from None
     except OAuth2Error as exc:
         raise GmailError(f"{account}: the Google sign-in failed: {str(exc).strip()}") from None
     except RequestException as exc:  # exchanging the sign-in's code for a token
         raise GmailError(f"{account}: couldn't reach Google for a token ({exc})") from None
-    except Warning as exc:
-        granted = getattr(exc, "new_scope", None)
-        if granted is None:
-            raise  # not oauthlib's, about the permissions
-        if scope_url not in granted:
-            raise refused from None
-        others = ", ".join(sorted(set(granted) - {scope_url}))
+    except webbrowser.Error as exc:  # raised before the address is printed
+        raise GmailError(f"{account}: can't open a browser to sign in ({exc})") from None
+    except WSGITimeoutError:
         raise GmailError(
-            f"{account}: Google granted more than gmail.{scope} ({others}), so the sign-in "
-            "wasn't used. Run the command again."
+            f"{account}: the browser closed the sign-in without an answer. Run the command again."
         ) from None
-    if lacks_scope(creds, scope_url):
-        raise refused
+    except Warning as exc:
+        problem = wrong_grant(getattr(exc, "new_scope", None), account, scope)
+        if not problem:
+            raise  # not oauthlib's, about the permissions
+        raise GmailError(problem) from None
+    if problem := wrong_grant(creds.granted_scopes, account, scope):
+        raise GmailError(problem)
     return creds
 
 
@@ -596,8 +619,10 @@ def load_credentials(
             creds = Credentials.from_authorized_user_file(str(token_path), [scope_url])
         except OSError as exc:  # the token may well be fine
             raise GmailError(f"{account}: can't read {token_path} ({exc})") from None
-        except (ValueError, AttributeError) as exc:  # AttributeError: not a JSON object
+        except ValueError as exc:
             rejected = f"is damaged ({exc})"
+        except AttributeError:  # not a JSON object, or a field that isn't text
+            rejected = "is damaged (not in the expected format)"
     if creds is not None and creds.expired and creds.refresh_token:
         try:
             creds.refresh(Request())

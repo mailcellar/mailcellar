@@ -22,6 +22,16 @@ check again when those versions, `sign_in` or `load_credentials` change.
   `AttributeError`) leads to a new sign-in, or `NeedsConsent` unattended, as a rejected one does. One
   that can't be opened (`OSError`) is a `GmailError` instead: the token may be fine.
 - A refresh that comes back without a requested scope only logs a warning in google-auth.
+- Found at ed3d823 (2026-12-25) by running the real `run_local_server`, and caught two
+  commits later: `webbrowser.Error` when the machine has no browser (set `webbrowser._tryorder` to `[]`;
+  the `google` fixture hides it by replacing `run_local_server`), and `WSGITimeoutError`, an
+  `AttributeError`, when a connection closes without a request. `OAUTHLIB_RELAX_TOKEN_SCOPE` turns off
+  the scope `Warning`, so `wrong_grant` checks the credentials as well.
+- **`effective_scope` swaps readonly for modify after `keep` is worked out.** At ed3d823 a fallback
+  modify token that is rejected or damaged led a read-only command to a modify sign-in that was
+  stored, against SECURITY.md; the commit after it signs in for the scope asked for. For any new way to
+  reject a token, probe a folder that holds only `token-modify.json`, and run the command the message
+  suggests.
 
 **How to apply:** use the `google` fixture in `tests/test_auth.py` (`redirect`, `reply`). To check
 that fixture against the real `run_local_server`, replace `webbrowser.get` with an object whose

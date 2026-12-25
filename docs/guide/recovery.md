@@ -33,8 +33,8 @@ If it says `is damaged` in place of `was rejected`, the token file itself can't
 be used; the remedy is the same.
 
 **What to do.** Nothing is lost. Sign in as the account in the browser and
-tick the Gmail permission; the command then carries on. On a machine with
-no browser, or from a scheduled job, authorise ahead of time:
+tick the Gmail permission; the command then carries on. A scheduled job
+can't open a browser, so authorise ahead of time for one:
 
 ```bash
 mailcellar auth ACCOUNT --scope readonly   # for backup, count, meta, dry runs

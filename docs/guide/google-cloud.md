@@ -162,7 +162,8 @@ mailcellar backup work   # opens the browser once per account
 ```
 
 mailcellar prints `Authorising work@... for gmail.readonly` and opens your
-browser (if it cannot, it prints the address to open). On the way:
+browser, which must be on the same machine: Google's answer comes back to a
+port on it. On the way:
 
 1. **Choose the account.** The one named in `accounts.toml` is preselected.
    Sign in as that account, not another one you happen to be signed in to.

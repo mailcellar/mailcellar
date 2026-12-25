@@ -49,14 +49,15 @@ keep stable is in [What stays stable](docs/reference/stability.md).
   the other accounts still run.
 - Any other Google sign-in that fails, or that grants more than mailcellar asked
   for, gives an error with the reason, and the other accounts still run. So
-  does a `client_secrets.json` that isn't a complete OAuth client.
+  does a `client_secrets.json` that isn't a complete OAuth client, or a machine
+  with no browser.
 - A read-only command that finds only a stored modify token, and can't use it,
   signs in for read-only access. It used to ask for modify access and store that
   token whatever `keep_modify_token` said.
 - A damaged token file, such as an empty one, leads to a new sign-in rather than
   a traceback; an unattended run reports it with the command to run.
 - A path such as `~name/mail`, for a user there isn't, gives an error in every
-  option that takes one and in `cafile` in `imap.toml`, rather than a
+  option that expands `~` and in `cafile` in `imap.toml`, rather than a
   traceback. For a folder from the settings, it says where the path was set.
 - A mistake in `accounts.toml` gives an error naming the file, rather than a
   traceback.
