@@ -18,8 +18,9 @@ check again when those versions, `sign_in` or `load_credentials` change.
   `GmailError`, and `read_client` checks `client_secrets.json` first: the library raises `ValueError`,
   `TypeError`, `AttributeError` or a late `KeyError` (`client_secret`) for a bad one. A "web" client
   passes on purpose, because the library takes it; `setup` refuses it.
-- Still uncaught then: a damaged token file (`from_authorized_user_file` raises `ValueError` or
-  `AttributeError`), so a run over several accounts stops. See whether a later commit caught it.
+- Also since then, a damaged token file (`from_authorized_user_file` raises `ValueError` or
+  `AttributeError`) leads to a new sign-in, or `NeedsConsent` unattended, as a rejected one does. One
+  that can't be opened (`OSError`) is a `GmailError` instead: the token may be fine.
 - A refresh that comes back without a requested scope only logs a warning in google-auth.
 
 **How to apply:** use the `google` fixture in `tests/test_auth.py` (`redirect`, `reply`). To check

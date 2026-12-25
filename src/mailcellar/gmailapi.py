@@ -559,14 +559,14 @@ def load_credentials(
     read-only one (effective_scope), unless exact=True: `auth --scope
     readonly` asks for a read-only token of its own.
     A token Google no longer accepts (revoked, or expired after 7 days in a
-    "Testing" Cloud project) falls through to a new consent flow; so does
-    renew=True, which replaces a token that still works with a new one,
-    starting Google's 7 days afresh. A token that is getting old is
-    reported (see aging_notice). With interactive=False (an unattended run:
-    nobody to sign in) a token that needs consent raises NeedsConsent, naming
-    the command that fixes it, instead of opening a browser. A gmail.modify
-    token is held in memory for the run, never stored, unless
-    keep_modify_token is set (see forget_modify_token for older ones).
+    "Testing" Cloud project) falls through to a new consent flow; so does a
+    damaged token file, and renew=True, which replaces a token that still
+    works with a new one, starting Google's 7 days afresh. A token that is
+    getting old is reported (see aging_notice). With interactive=False (an
+    unattended run: nobody to sign in) a token that needs consent raises
+    NeedsConsent, naming the command that fixes it, instead of opening a
+    browser. A gmail.modify token is held in memory for the run, never stored,
+    unless keep_modify_token is set (see forget_modify_token for older ones).
     """
     from google.auth.exceptions import RefreshError, TransportError
     from google.auth.transport.requests import Request
@@ -584,14 +584,19 @@ def load_credentials(
     previous = token_authorised_at(config_folder, scope)
     creds = None
     why = "has no token yet"
+    rejected = ""  # why the stored token can't be used, if it can't
     held = None if keep or renew else _held.get((config_folder, scope))
     if held is not None:
         creds = held  # signed in earlier in this run
     elif token_path.is_file() and not renew:
-        creds = Credentials.from_authorized_user_file(str(token_path), [scope_url])
         why = "is not valid"
+        try:
+            creds = Credentials.from_authorized_user_file(str(token_path), [scope_url])
+        except OSError as exc:  # the token may well be fine
+            raise GmailError(f"{account}: can't read {token_path} ({exc})") from None
+        except (ValueError, AttributeError) as exc:  # AttributeError: not a JSON object
+            rejected = f"is damaged ({exc})"
     if creds is not None and creds.expired and creds.refresh_token:
-        rejected = ""
         try:
             creds.refresh(Request())
         except TransportError as exc:  # not a refusal: signing in again wouldn't help
@@ -600,15 +605,15 @@ def load_credentials(
             rejected = f"was rejected ({exc})"
         if not rejected and lacks_scope(creds, scope_url):
             rejected = "no longer has the Gmail permission"
-        if rejected:
-            why = rejected
-            if interactive:
-                ahead = f" To do it ahead of an unattended run: {renew_command(account, scope)}"
-                print(
-                    f"Stored {scope} token for {account} {why}; authorising again."
-                    + (ahead if keep else "")
-                )
-            creds = None
+    if rejected:
+        why = rejected
+        if interactive:
+            ahead = f" To do it ahead of an unattended run: {renew_command(account, scope)}"
+            print(
+                f"Stored {scope} token for {account} {why}; authorising again."
+                + (ahead if keep else "")
+            )
+        creds = None
     consented = not creds or not creds.valid
     if consented and not interactive:
         raise NeedsConsent(

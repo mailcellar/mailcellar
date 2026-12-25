@@ -397,6 +397,58 @@ def test_a_refreshed_token_without_the_permission_asks_again(tmp_path, google, c
     assert gmailapi.load_credentials(tmp_path, "a@example.com", "readonly").token == "t"
 
 
+DAMAGED = [
+    b"",
+    b"\xff",
+    b"[]",
+    b"{}",
+    b'{"refresh_token": "r", "client_id": "id", "client_secret": "s", "expiry": "junk"}',
+]
+
+
+@pytest.mark.parametrize("content", DAMAGED)
+def test_a_damaged_token_file_asks_for_a_new_sign_in(tmp_path, google, capsys, content):
+    (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
+    token = gmailapi.token_file(tmp_path, "readonly")
+    token.write_bytes(content)
+    with pytest.raises(gmailapi.NeedsConsent, match="the readonly token is damaged") as raised:
+        gmailapi.load_credentials(tmp_path, "a@example.com", "readonly", interactive=False)
+    assert "mailcellar auth a@example.com --scope readonly" in str(raised.value)
+    assert token.read_bytes() == content and capsys.readouterr().out == ""
+
+    google.reply = {"refresh_token": "r"}
+    assert gmailapi.load_credentials(tmp_path, "a@example.com", "readonly").token == "t"
+    assert "Stored readonly token for a@example.com is damaged" in capsys.readouterr().out
+    assert json.loads(token.read_text())["refresh_token"] == "r"
+
+
+def test_a_token_file_that_cannot_be_read_is_an_error_not_a_sign_in(tmp_path, monkeypatch):
+    from google.oauth2.credentials import Credentials
+
+    def denied(*_args):
+        raise PermissionError(13, "Permission denied")
+
+    token = gmailapi.token_file(tmp_path, "readonly")
+    token.write_text("{}")
+    monkeypatch.setattr(Credentials, "from_authorized_user_file", denied)
+    with pytest.raises(gmailapi.GmailError, match="Permission denied") as raised:
+        gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
+    assert str(token) in str(raised.value)
+    assert not isinstance(raised.value, gmailapi.NeedsConsent)  # the token may well be fine
+
+
+def test_a_damaged_token_file_leaves_the_other_accounts_to_run(config, google, monkeypatch, capsys):
+    monkeypatch.setattr(gmailapi, "GmailAccount", lambda account, creds: None)
+    bad, *good = gmailapi.config_accounts(config).values()
+    gmailapi.token_file(bad, "readonly").write_text("")
+    (bad / "client_secrets.json").unlink()  # so the new sign-in fails
+    google.reply = {"refresh_token": "r"}
+    with pytest.raises(SystemExit):
+        auth.main(["--scope", "readonly", "--config", str(config)])
+    assert capsys.readouterr().out.count("FAILED — ") == 1 and good
+    assert all(gmailapi.token_file(folder, "readonly").exists() for folder in good)
+
+
 # ── token age, renewing, and the auth command ────────────────────────────────
 
 NOW = datetime(2026, 10, 25, 12, 0, tzinfo=UTC)

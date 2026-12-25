@@ -29,6 +29,8 @@ Stored readonly token for work@example.org was rejected (...); authorising again
 revoked access, or the Google Cloud project's consent screen is in
 *Testing* status, where Google expires tokens after 7 days. See
 [Setting up Google Cloud](google-cloud.md#testing-or-in-production).
+If it says `is damaged` in place of `was rejected`, the token file itself can't
+be used; the remedy is the same.
 
 **What to do.** Nothing is lost. Sign in as the account in the browser and
 tick the Gmail permission; the command then carries on. On a machine with
