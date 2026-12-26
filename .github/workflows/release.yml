@@ -39,10 +39,17 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          # The text under "## X.Y.Z (date)", up to the next "## " heading.
+          # The text under "## X.Y.Z (date)", up to the next "## " heading, with
+          # each wrapped paragraph and list item joined into one line: release
+          # notes show a newline as a line break. It knows no code blocks.
           version="${TAG#v}"
           awk -v v="$version" '/^## /{p = ($2 == v); next} p' CHANGELOG.md \
-            | sed -e '/./,$!d' > notes.md
+            | sed -e '/./,$!d' \
+            | awk '
+                {new = after || /^$/ || /^#+ / || /^ *- /; after = /^$/ || /^#+ /}
+                !new {sub(/^ +/, "")}
+                {printf "%s%s", (NR == 1 ? "" : new ? "\n" : " "), $0}
+                END {if (NR) print ""}' > notes.md
           if [ ! -s notes.md ]; then
             echo "::error::CHANGELOG.md has no section '## $version'"
             exit 1
