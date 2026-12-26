@@ -6,7 +6,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). mailcellar is
 in beta, so commands and options may still change before 1.0; what 1.0 will
 keep stable is in [What stays stable](docs/reference/stability.md).
 
-## Unreleased
+## 0.32.2 (2026-12-26)
+
+**Upgrading from 0.32.1:** no database's schema changes.
 
 ### Changed
 - The FAQ says Google's terms appear to rule out Gmail MCP servers that call
@@ -19,50 +21,40 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - `backup`, and `restore` into the same account, no longer refuse the backup
   of an IMAP account other than Gmail after its `meta.sqlite` was lost and
   made again ([guide](docs/guide/recovery.md)).
-- `backup` refuses an IMAP backup of Gmail made with 0.24.0 or earlier after
-  its `meta.sqlite` was lost too, rather than download every message again.
-- `restore` with `--to`, `--from-mbox` or `--from-folder` refuses to add mail
-  to such a backup, which made the next `backup` download everything again
-  ([reference](docs/reference/restore.md)).
-- The same options restore into a Gmail account moved between the Gmail API
-  and IMAP without a `backup` first.
-- A legal hold on a label covers mail `restore` uploads straight away, rather
-  than from the next `backup`, where restore made the label or the account had
-  moved between the Gmail API and IMAP.
-- The recovery guide says how to replace a damaged `.eml` file, and that a
-  lost `meta.sqlite` takes your legal holds with it
-  ([guide](docs/guide/recovery.md)).
-- The guides say to run `schedule install` again after moving the data root.
-- The dedup guide says a later `apply --label` puts back a label you removed.
-- The `forget` reference says a `meta.sqlite.pre-vN` copy keeps the details of
-  forgotten mail until you delete it.
+- An IMAP backup of Gmail made with 0.24.0 or earlier is refused by `restore`
+  with `--to`, `--from-mbox` or `--from-folder`, and by `backup` even after
+  its `meta.sqlite` was lost. Both led to every message being downloaded
+  again ([reference](docs/reference/restore.md)).
+- `restore` with those options works for a Gmail account moved between the
+  Gmail API and IMAP without a `backup` first.
+- A legal hold on a label covers mail `restore` uploads straight away. In some
+  cases it waited for the next `backup`.
 - `hold add` and `hold list` count every message in the backup a hold keeps,
   not only those no earlier hold covers. Forgotten mail it may cover stays
   held but isn't in the count; `hold show` gives its number.
-- A data root that can't be created, as on a disk that isn't mounted, gives an
-  error naming it rather than a traceback. So does a mistake in
-  `settings.toml`.
+- A Google sign-in that fails, is cancelled, or grants less or more than was
+  asked for gives an error with the reason, not a traceback, and the other
+  accounts still run. So does an incomplete `client_secrets.json`, or a
+  machine with no browser ([guide](docs/guide/recovery.md)).
+- A read-only command that can't use a stored modify token signs in for
+  read-only access. It used to ask for modify access and store that token,
+  whatever `keep_modify_token` said. The warning that such a token is getting
+  old now suggests a command that works.
+- A damaged token file leads to a new sign-in rather than a traceback; an
+  unattended run reports it with the command to run.
+- A data root that can't be created, or a mistake in `settings.toml` or
+  `accounts.toml`, gives an error rather than a traceback. So does a path such
+  as `~name/mail`, for a user there isn't, in the settings, in `imap.toml`'s
+  `cafile` or in an option that expands `~`.
 - `mailcellar --help` lists `offload suggest`, `report protections`,
   `forget --deleted` and `export` to a maildir.
-- A Google sign-in cancelled, or with the Gmail permission left unticked, says
-  "Google did not grant gmail.…" and what to do, rather than a traceback, and
-  the other accounts still run.
-- Any other Google sign-in that fails, or that grants more than mailcellar asked
-  for, gives an error with the reason, and the other accounts still run. So
-  does a `client_secrets.json` that isn't a complete OAuth client, or a machine
-  with no browser, for which the [guide](docs/guide/recovery.md) says how to sign
-  in on another one.
-- A read-only command that finds only a stored modify token, and can't use it,
-  signs in for read-only access. It used to ask for modify access and store that
-  token whatever `keep_modify_token` said. The warning that such a token is
-  getting old names the command that signs in for read-only access.
-- A damaged token file, such as an empty one, leads to a new sign-in rather than
-  a traceback; an unattended run reports it with the command to run.
-- A path such as `~name/mail`, for a user there isn't, gives an error in every
-  option that expands `~` and in `cafile` in `imap.toml`, rather than a
-  traceback. For a folder from the settings, it says where the path was set.
-- A mistake in `accounts.toml` gives an error naming the file, rather than a
-  traceback.
+- The recovery guide says how to replace a damaged `.eml` file, and that a
+  lost `meta.sqlite` takes your legal holds with it
+  ([guide](docs/guide/recovery.md)).
+- The guides say to run `schedule install` again after moving the data root,
+  and that a later `dedup apply --label` puts back a label you removed.
+- The `forget` reference says a `meta.sqlite.pre-vN` copy keeps the details of
+  forgotten mail until you delete it.
 - The `fzf` example restores the right message when a sender or subject is
   empty.
 
