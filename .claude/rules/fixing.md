@@ -15,6 +15,11 @@ in the proposal which were checked:
   (MOVE, UIDPLUS, custom keywords, MESSAGELIMIT).
 - **The failure modes the fix adds:** a dropped connection, a retry, a server
   that answers differently from Dovecot, an empty or partial answer.
+- **What the old code allowed or refused:** run a command that worked before
+  with the same bad input, and follow any input the fix newly lets through to
+  the end.
+- **Advice in a message:** run the command it suggests, in the state that
+  triggers it, and check every other caller that builds the same advice.
 - **Output:** anything the fix prints or logs on a path an IMAP account
   reaches names the mailbox (`mailbox.mailbox_name`), not Gmail.
 

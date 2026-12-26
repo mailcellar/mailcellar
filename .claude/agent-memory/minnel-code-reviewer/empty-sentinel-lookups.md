@@ -33,7 +33,7 @@ still means "no ID could be recomputed", which a server reporting inexact sizes 
 any recovery step or code that creates meta.sqlite, probe it with the `server` fixture of
 `tests/test_imap_backup.py`: move meta.sqlite aside, run the step, then `backup` and `restore`.
 
-**Provider isn't ID kind (2026-12-22, checked at 2ad7acf).** Gmail over IMAP has provider `imap`
+**Provider isn't ID kind (2026-12-22).** Gmail over IMAP has provider `imap`
 but ID kind `gmail`. Restore's check of the backup it indexes into (`--to`, `--from-mbox`,
 `--from-folder`; now `mixing_problem()` in `restore/cli.py`) once compared providers, so it let
 Gmail's IDs into a backup of header IDs, then recorded it as `gmail`. In any guard, compare
@@ -42,7 +42,7 @@ header-ID backup, with meta.sqlite kept (`set_state(id_kind=None)`) and lost. A 
 predicted IDs (`imap.appended_id`) don't get into a Gmail backup's index: `_index_new_ids` skips
 an ID `message_details` can't find.
 
-**A label ID the catalogue lacks reads as "no label" (2026-12-22, checked at c56a183).**
+**A label ID the catalogue lacks reads as "no label" (2026-12-22).**
 `holds.read_facts` inner-joins `message_labels` to `labels`, so an ID with no catalogue row isn't
 unknown (which would hold) but absent. Restore once indexed new mail without touching the
 catalogue: after a move between Gmail's routes, or when it created the label, a label hold missed

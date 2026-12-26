@@ -49,9 +49,8 @@ evidence confirms it. The commands are in `CLAUDE.md` under Commands.
       the README's Documentation list; the README stays a landing page.
       Markdown renders alike on the site and on GitHub (CONTRIBUTING.md, "The
       documentation site"; `tests/test_docs_markdown.py` checks most of it).
-      The strict build passes:
-      `uvx --exclude-newer 2026-12-18 --from zensical==0.1.7 zensical build --strict`.
-      Check the change in the built `site/`, not a Markdown preview.
+      The strict docs build passes. Check the change in the built `site/`, not
+      a Markdown preview.
 - [ ] **Behaviour or design.** README, CONTRIBUTING.md, `docs/reference/` or
       `docs/architecture.md` updated if behaviour or design changed.
 - [ ] **Changelog.** A change a user would notice has a line under
@@ -75,7 +74,8 @@ Run `/minnel:premerge`, which starts the `minnel:code-reviewer` subagent, once
 on the final branch diff before merging to `main`, not after every change. It
 runs before the user's own review of each commit and push. Commit its memory
 notes (`.claude/agent-memory/`) on the branch: in a worktree, uncommitted notes
-are lost when the worktree is removed.
+are lost when the worktree is removed. Notes name dates or commits on `main`,
+not branch hashes: a rebase merge replaces them.
 
 Before it runs, record each command this list names that you ran, with its
 result and the commit it ran on (for a run made before committing, the commit

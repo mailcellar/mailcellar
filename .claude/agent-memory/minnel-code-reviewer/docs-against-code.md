@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-Found 2026-12-22 reviewing a docs audit (6cc5b0a..89089cd):
+Found 2026-12-22 reviewing a docs audit:
 
 - **Absolute links to our own pages.** The strict site build and a relative-link check skip
   `github.com/mailcellar/mailcellar/blob/main/X.md#anchor` and the site's own URLs. One stale
