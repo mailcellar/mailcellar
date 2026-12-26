@@ -2,6 +2,7 @@
 
 import os
 import re
+from pathlib import Path
 
 import pytest
 
@@ -305,6 +306,13 @@ def test_an_option_naming_an_unknown_home_folder_is_an_error_not_a_traceback(
 def test_expanding_the_home_folder_leaves_a_relative_path_relative(tmp_path):
     assert str(expand_home("mail/x.zip")) == "mail/x.zip"  # printed as it was typed
     assert expand_home("~/x.zip") == tmp_path / "home" / "x.zip"
+
+
+def test_only_expand_home_expands_a_home_folder():
+    """Path.expanduser() elsewhere would end a mistyped `~name` in a traceback."""
+    src = Path(cli.__file__).parent
+    uses = [p.relative_to(src) for p in src.rglob("*.py") if "expanduser(" in p.read_text("utf-8")]
+    assert uses == [Path("paths.py")]
 
 
 def test_a_cafile_with_an_unknown_home_folder_stops_only_its_account(setup, capsys):
