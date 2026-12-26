@@ -529,6 +529,36 @@ def test_aging_notice_names_the_command_and_admits_it_cannot_see_the_status():
     assert gmailapi.aging_notice("a@example.com", "readonly", None, NOW, 5) == ""  # unknown age
 
 
+@pytest.mark.parametrize("settings", ["", "keep_modify_token = true"])
+def test_an_ageing_modify_token_a_read_falls_back_to_names_a_command_that_works(
+    tmp_path, google, monkeypatch, caplog, settings
+):
+    """`auth --scope modify --renew` renews nothing unless keep_modify_token is set."""
+    folder = tmp_path / "work"
+    folder.mkdir()
+    (tmp_path / "settings.toml").write_text(settings)
+    (tmp_path / "accounts.toml").write_text('work = "a@example.com"')
+    expired_token(folder)
+    modify = gmailapi.token_file(folder, "modify")
+    data = json.loads(gmailapi.token_file(folder, "readonly").read_text())
+    gmailapi.token_file(folder, "readonly").unlink()
+    consent = datetime.now(UTC) - timedelta(days=6)
+    modify.write_text(json.dumps(data | {"authorised_at": consent.isoformat()}))
+
+    gmailapi.load_credentials(folder, "a@example.com", "readonly", interactive=False)
+    (notice,) = [r.getMessage() for r in caplog.records if "days ago" in r.getMessage()]
+    assert "the modify token was authorised 6 days ago" in notice
+    command = "mailcellar auth a@example.com --scope readonly --renew"
+    assert notice.endswith(command)
+
+    google.reply = {"refresh_token": "r"}
+    monkeypatch.setattr(gmailapi, "GmailAccount", lambda account, creds: None)
+    caplog.clear()
+    auth.main([*command.split()[2:], "--config", str(tmp_path)])
+    gmailapi.load_credentials(folder, "a@example.com", "readonly", interactive=False)
+    assert not [r for r in caplog.records if "days ago" in r.getMessage()]
+
+
 def test_token_authorised_at_reads_the_recorded_time_or_none(tmp_path):
     path = gmailapi.token_file(tmp_path, "modify")
     assert gmailapi.token_authorised_at(tmp_path, "modify") is None  # no token

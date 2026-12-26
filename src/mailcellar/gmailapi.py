@@ -414,13 +414,20 @@ def renew_command(account: str, scope: str) -> str:
 
 
 def aging_notice(
-    account: str, scope: str, authorised_at: datetime | None, now: datetime, warn_days: int
+    account: str,
+    scope: str,
+    authorised_at: datetime | None,
+    now: datetime,
+    warn_days: int,
+    asked: str | None = None,
 ) -> str:
     """
     A warning that the token is getting old, or "". Pure. mailcellar can't
     tell whether the Google Cloud consent screen is in Testing status (where
     the token expires after 7 days), so this goes by the time since consent
-    and says so; warn_days = 0 turns it off.
+    and says so; warn_days = 0 turns it off. `asked` is the scope to sign in
+    for, when the token is a modify token that a read fell back to: `auth`
+    renews a modify token only where keep_modify_token is set.
     """
     if not warn_days or authorised_at is None:
         return ""
@@ -431,7 +438,7 @@ def aging_notice(
         f"{account}: the {scope} token was authorised {int(age)} days ago. If the Google "
         f"Cloud consent screen is in Testing status, Google expires it {TOKEN_LIFE_DAYS} "
         f"days after that (mailcellar can't see the status). Renew it now with: "
-        f"{renew_command(account, scope)}"
+        f"{renew_command(account, asked or scope)}"
     )
 
 
@@ -679,7 +686,7 @@ def load_credentials(
         except ValueError as exc:
             logger.warning(str(exc))
             warn_days = TOKEN_WARN_DAYS
-        notice = aging_notice(account, scope, authorised_at, now, warn_days)
+        notice = aging_notice(account, scope, authorised_at, now, warn_days, asked)
         if notice:
             logger.warning(notice)
     return creds

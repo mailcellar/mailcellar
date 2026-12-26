@@ -32,7 +32,13 @@ check again when those versions, `sign_in` or `load_credentials` change.
   stored, against SECURITY.md; the commit after it signs in for the scope asked for. For any new way to
   reject a token, probe a folder that holds only `token-modify.json`, and run the command the message
   suggests.
+- Found at 5be8ed3 (2026-12-26) and fixed in the commit after it: `aging_notice` got the swapped scope,
+  so for a fallback modify token it suggested `auth --scope modify --renew`, which does nothing unless
+  `keep_modify_token` is set.
+  When one message's command is corrected, check every other caller of `renew_command`.
 
 **How to apply:** use the `google` fixture in `tests/test_auth.py` (`redirect`, `reply`). To check
 that fixture against the real `run_local_server`, replace `webbrowser.get` with an object whose
 `open()` requests the redirect address from a thread, and `requests.Session.send` with a made-up reply.
+Request `127.0.0.1`, not the `localhost` in the address: the library holds `::1` without listening, and
+on macOS a client that tries it first waits for a timeout, so the probe looks like a hung sign-in.

@@ -158,7 +158,8 @@ Signs in, or renews consent. It changes nothing in the mailbox.
 Without `--renew`, `auth` signs in only if the token no longer works. The
 exit status is 1 when an account couldn't sign in.
 Other commands that only read the mailbox (backups, `count`, dry runs) use a stored
-modify token when there is no read-only one; `auth --scope readonly` always
+modify token when there is no read-only one, and sign in for read-only access
+if that token can't be used; `auth --scope readonly` always
 makes a read-only token of its own, which they use from then on.
 mailcellar records when consent was given, shows it in `config` and
 `report health`, and warns when a token is `token_warn_days` (5) or more days
