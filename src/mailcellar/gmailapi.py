@@ -560,7 +560,11 @@ def sign_in(client_file: Path, account: str, scope: str):
     except RequestException as exc:  # exchanging the sign-in's code for a token
         raise GmailError(f"{account}: couldn't reach Google for a token ({exc})") from None
     except webbrowser.Error as exc:  # raised before the address is printed
-        raise GmailError(f"{account}: can't open a browser to sign in ({exc})") from None
+        raise GmailError(
+            f"{account}: can't open a browser to sign in ({exc}). On a machine with one, run "
+            f"mailcellar auth {account} --scope {scope}, then copy its token-{scope}.json "
+            f"to {client_file.parent}"
+        ) from None
     except WSGITimeoutError:
         raise GmailError(
             f"{account}: the browser closed the sign-in without an answer. Run the command again."

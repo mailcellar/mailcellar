@@ -347,9 +347,35 @@ def test_a_client_file_that_cannot_be_read_says_why(tmp_path):
 def test_a_sign_in_without_a_browser_is_an_error(tmp_path, monkeypatch):
     (tmp_path / "client_secrets.json").write_text(json.dumps(CLIENT))
     monkeypatch.setattr(webbrowser, "_tryorder", [])  # what a machine with no browser finds
-    with pytest.raises(gmailapi.GmailError, match="can't open a browser to sign in"):
+    with pytest.raises(gmailapi.GmailError, match="can't open a browser to sign in") as failed:
         gmailapi.load_credentials(tmp_path, "a@example.com", "readonly")
+    assert "mailcellar auth a@example.com --scope readonly" in str(failed.value)
+    assert str(failed.value).endswith(f"copy its token-readonly.json to {tmp_path}")
     assert not gmailapi.token_file(tmp_path, "readonly").exists()
+
+
+@pytest.mark.parametrize("scope", ["readonly", "modify"])
+def test_a_token_copied_from_another_machine_works_without_a_sign_in(
+    tmp_path, google, monkeypatch, scope
+):
+    """What the recovery guide says to do for a machine with no browser."""
+    here, server = tmp_path / "here" / "work", tmp_path / "server" / "work"
+    for folder in (here, server):
+        folder.mkdir(parents=True)
+        (folder.parent / "settings.toml").write_text("keep_modify_token = true")
+    (here / "client_secrets.json").write_text(json.dumps(CLIENT))
+    google.reply = {"refresh_token": "r"}
+    gmailapi.load_credentials(here, "a@example.com", scope, exact=True)
+    data = json.loads(gmailapi.token_file(here, scope).read_text())
+    data["expiry"] = "2020-01-01T00:00:00Z"  # by the time it is used, it needs refreshing
+    copied = gmailapi.token_file(server, scope)
+    copied.write_text(json.dumps(data))
+
+    google.reply = {"access_token": "refreshed"}
+    monkeypatch.setattr(gmailapi, "sign_in", lambda *_args: pytest.fail("signed in"))
+    creds = gmailapi.load_credentials(server, "a@example.com", scope, interactive=False)
+    assert creds.valid and creds.token == "refreshed"
+    assert json.loads(copied.read_text())["authorised_at"] == data["authorised_at"]
 
 
 def test_a_sign_in_the_browser_closes_without_an_answer_is_an_error(tmp_path, monkeypatch):
