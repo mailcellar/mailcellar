@@ -53,7 +53,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
   with no browser.
 - A read-only command that finds only a stored modify token, and can't use it,
   signs in for read-only access. It used to ask for modify access and store that
-  token whatever `keep_modify_token` said.
+  token whatever `keep_modify_token` said. The warning that such a token is
+  getting old names the command that signs in for read-only access.
 - A damaged token file, such as an empty one, leads to a new sign-in rather than
   a traceback; an unattended run reports it with the command to run.
 - A path such as `~name/mail`, for a user there isn't, gives an error in every
