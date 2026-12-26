@@ -41,12 +41,13 @@ jobs:
         run: |
           # The text under "## X.Y.Z (date)", up to the next "## " heading, with
           # each wrapped paragraph and list item joined into one line: release
-          # notes show a newline as a line break. It knows no code blocks.
+          # notes show a newline as a line break. It knows no code blocks,
+          # tables or quotes.
           version="${TAG#v}"
           awk -v v="$version" '/^## /{p = ($2 == v); next} p' CHANGELOG.md \
             | sed -e '/./,$!d' \
             | awk '
-                {new = after || /^$/ || /^#+ / || /^ *- /; after = /^$/ || /^#+ /}
+                {new = after || /^$/ || /^#+ / || /^ *([-*+]|[0-9]+[.)]) /; after = /^$/ || /^#+ /}
                 !new {sub(/^ +/, "")}
                 {printf "%s%s", (NR == 1 ? "" : new ? "\n" : " "), $0}
                 END {if (NR) print ""}' > notes.md

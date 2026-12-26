@@ -8,3 +8,4 @@
 - [Docs against code](docs-against-code.md) — absolute self-links the build skips, exit status lists, one claim on several pages, run recovery steps
 - [OAuth library fakes](oauth-library-fakes.md) — what the real libraries raise, scope and token traps, how to probe offline
 - [Central error handling](central-error-handling.md) — a check before every command blocks ones that didn't need it; grep tomllib.load; run old src with PYTHONPATH
+- [Workflow script tests](workflow-script-tests.md) — mutate each branch of a workflow script; try Markdown the changelog lacks
