@@ -3,8 +3,8 @@
 - [Guard hook review](guard-hook-review.md) — PreToolUse hooks: worktree cwd vs CLAUDE_PROJECT_DIR, shlex newline/heredoc, py3.9 fail-open
 - [MCP server promises](mcp-server-promises.md) — new MCP tool: untrusted-text warning, e2e module-load coverage, CLI defaults
 - [Interrupted multi-store ops](interrupted-multistore-ops.md) — forget/undo: probe a rerun after a crash between commits, and a selection where nothing moves
-- [Sidecar reading patterns](sidecar-reading-patterns.md) — raw s{i} tables vs open_sidecars views, MCP no-token test coverage, IMAP special folders
+- [Sidecar reading patterns](sidecar-reading-patterns.md) — raw s{i} tables vs open_sidecars views, superseded IDs in the search index, IMAP special folders
 - [Third-party terms in docs](third-party-terms-in-docs.md) — fetch the linked page; check the date and exceptions are on it
 - [Docs against code](docs-against-code.md) — absolute self-links the build skips, exit status lists, one claim on several pages, run recovery steps
-- [OAuth library fakes](oauth-library-fakes.md) — what the real libraries raise, which errors are still uncaught, how to probe offline
-- [Central error handling](central-error-handling.md) — a check before every command blocks ones that didn't need it; run old src with PYTHONPATH
+- [OAuth library fakes](oauth-library-fakes.md) — what the real libraries raise, scope and token traps, how to probe offline
+- [Central error handling](central-error-handling.md) — a check before every command blocks ones that didn't need it; grep tomllib.load; run old src with PYTHONPATH

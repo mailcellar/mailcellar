@@ -17,8 +17,6 @@ First noted 2026-12-12 (feat/search-operators, search/filters.py); rechecked aga
 - The search index leaves a restored message's old ID out when it is brought up
   to date (`sidecar.superseded_ids` in search/index.py). One not updated since the
   restore can still hold it: `filters.read` counts such an ID as unrecorded.
-- MCP "loads no token code" is checked only for what the end-to-end test calls:
-  see [[mcp-server-promises]].
 - IMAP labels: special-use folders become Gmail system names (SENT, DRAFT,
   SPAM, TRASH via imap.SPECIAL / BY_NAME), so docs saying "label: matches a
   folder" need that caveat.
