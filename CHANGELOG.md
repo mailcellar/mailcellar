@@ -50,7 +50,8 @@ keep stable is in [What stays stable](docs/reference/stability.md).
 - Any other Google sign-in that fails, or that grants more than mailcellar asked
   for, gives an error with the reason, and the other accounts still run. So
   does a `client_secrets.json` that isn't a complete OAuth client, or a machine
-  with no browser.
+  with no browser, for which the [guide](docs/guide/recovery.md) says how to sign
+  in on another one.
 - A read-only command that finds only a stored modify token, and can't use it,
   signs in for read-only access. It used to ask for modify access and store that
   token whatever `keep_modify_token` said. The warning that such a token is

@@ -45,6 +45,14 @@ they need a browser; with `keep_modify_token = true` in `settings.toml`,
 `mailcellar auth ACCOUNT --scope modify` stores that access ahead of time
 instead.
 
+On a machine with no browser, such as a server, sign in on another one: set up
+the same account there and run the `auth` command. Then copy
+`token-readonly.json` over a private connection, such as `scp`, into the
+account's config folder on the server (`mailcellar config` shows where the
+config is). The file lets whoever holds it read the mailbox, so delete any copy
+you don't need. For modify access, set `keep_modify_token = true` on both and
+copy `token-modify.json`.
+
 `auth` changes nothing in the mailbox and takes every account if none is
 named. To avoid the error, renew a token that is getting old before it runs
 out: add `--renew`, which asks for consent again and starts Google's 7 days afresh.
