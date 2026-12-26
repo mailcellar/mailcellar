@@ -18,6 +18,20 @@ CHANGELOG = """\
 **Upgrading:** nothing to do, whatever
 version you have.
 
+A second paragraph, also
+wrapped.
+
+1. A step, wrapped
+   too.
+2. Another.
+
+### Removed
+These go in a later
+release:
+- An item.
+  - A nested item, wrapped
+    too.
+* Another marker.
 ### Added
 - A short line.
 - A long line, wrapped, with a
@@ -35,6 +49,16 @@ version you have.
 NOTES = """\
 **Upgrading:** nothing to do, whatever version you have.
 
+A second paragraph, also wrapped.
+
+1. A step, wrapped too.
+2. Another.
+
+### Removed
+These go in a later release:
+- An item.
+  - A nested item, wrapped too.
+* Another marker.
 ### Added
 - A short line.
 - A long line, wrapped, with a ([guide](docs/guide/x.md)) and #12 in it.
