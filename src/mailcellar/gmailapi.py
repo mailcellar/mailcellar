@@ -480,15 +480,20 @@ def forget_modify_token(config_folder: Path, account: str) -> None:
             )
 
 
+def scope_set(granted: str | list[str] | None) -> frozenset[str] | None:
+    """The permissions Google said it granted; None where it didn't say. Pure."""
+    if granted is None:
+        return None
+    return frozenset(granted.split() if isinstance(granted, str) else granted)
+
+
 def lacks_scope(creds, scope_url: str) -> bool:
     """
     Whether Google said which permissions it granted, and this isn't one.
     Not has_scopes(), which compares with what was asked for. Pure.
     """
-    granted = creds.granted_scopes
-    if granted is None:
-        return False
-    return scope_url not in (granted.split() if isinstance(granted, str) else granted)
+    scopes = scope_set(creds.granted_scopes)
+    return scopes is not None and scope_url not in scopes
 
 
 def read_client(client_file: Path, account: str) -> dict:
@@ -517,9 +522,9 @@ def wrong_grant(granted: str | list[str] | None, account: str, scope: str) -> st
     Why a sign-in that granted these permissions can't be used, or "". None:
     Google didn't say, so it granted what was asked for. Pure.
     """
-    if granted is None:
+    scopes = scope_set(granted)
+    if scopes is None:
         return ""
-    scopes = set(granted.split() if isinstance(granted, str) else granted)
     if SCOPES[scope] not in scopes:
         return (
             f"{account}: Google did not grant gmail.{scope}. Run the command again "
