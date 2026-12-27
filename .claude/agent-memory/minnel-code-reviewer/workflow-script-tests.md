@@ -12,6 +12,9 @@ Found 2026-12-26 reviewing the step in `release.yml` that takes a version's note
 - **Try forms the input doesn't use yet.** Running the whole changelog proves only today's
   Markdown. Numbered and `*` lists, tables, quotes and code blocks were joined into one line,
   with exit status 0.
+- **Then try prose the wider pattern now matches.** Once numbered markers counted as list items, a
+  wrapped line starting `7. Accounts` (the end of "defaults to 7.") kept its break. The changelog
+  ends sentences in numbers, so only where the wrap falls prevents it.
 - **How to probe.** The repo's hook blocks pytest from a scratch copy. Extract the `run: |` text,
   change it, and run it with `bash -e` in the scratchpad on the test's sample instead.
 - **Relative links in release notes work:** GitHub points them at the tag (seen on v0.32.2).

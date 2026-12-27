@@ -37,6 +37,9 @@ release:
 - A long line, wrapped, with a
   ([guide](docs/guide/x.md)) and
   #12 in it.
+- Another, wrapped before
+  0.9.0 and before
+  **bold** text.
 
 ### Fixed
 - Another.
@@ -62,6 +65,7 @@ These go in a later release:
 ### Added
 - A short line.
 - A long line, wrapped, with a ([guide](docs/guide/x.md)) and #12 in it.
+- Another, wrapped before 0.9.0 and before **bold** text.
 
 ### Fixed
 - Another.

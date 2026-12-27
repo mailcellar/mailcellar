@@ -42,7 +42,8 @@ jobs:
           # The text under "## X.Y.Z (date)", up to the next "## " heading, with
           # each wrapped paragraph and list item joined into one line: release
           # notes show a newline as a line break. It knows no code blocks,
-          # tables or quotes.
+          # tables or quotes, and takes a wrapped line starting "7. " for a list
+          # item.
           version="${TAG#v}"
           awk -v v="$version" '/^## /{p = ($2 == v); next} p' CHANGELOG.md \
             | sed -e '/./,$!d' \
